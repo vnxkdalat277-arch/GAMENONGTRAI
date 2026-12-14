@@ -281,7 +281,7 @@ export default function Home() {
                 <div className="row">
                   <button className={bulkSelect ? 'on' : 'ghost'} onClick={() => { setBulkSelect(v => !v); setBulkCells([]); }}>{bulkSelect ? '✓ Đang chọn hàng loạt' : '☑️ Chọn nơi xây hàng loạt'}</button>
                   {bulkSelect && <><span className="note">Đã chọn {bulkCells.length} ô, chạm ô để chọn/bỏ chọn ạ.</span>
-                    <button disabled={!bulkCells.length} onClick={async () => { const ok = await act({ type: 'placeStructures', structure: buildTool === 'demolish' ? 'field' : buildTool, cellIds: bulkCells }, `Đã xây hàng loạt ${bulkCells.length} ô ạ.`); if (ok) setBulkCells([]); }}>🏗️ Xây {bulkCells.length} ô đã chọn</button>
+                    <button disabled={!bulkCells.length} onClick={async () => { const ok = await act({ type: 'placeStructures', structure: buildTool === 'demolish' ? 'field' : buildTool, cellIds: bulkCells }, `Đã xây hàng loạt ${bulkCells.length} ô ạ.`); if (ok) setBulkCells([]); }}>🏗️ Xây {STRUCTURES[buildTool]?.name || 'công trình'} trên {bulkCells.length} ô đã chọn</button>
                     <button className="warn" disabled={!bulkCells.length} onClick={async () => { const ok = await act({ type: 'removeStructures', cellIds: bulkCells }, 'Đã phá dỡ hàng loạt, hoàn 30% vật liệu ạ.'); if (ok) setBulkCells([]); }}>🧨 Phá dỡ hàng loạt</button>
                     <button className="ghost" onClick={() => setBulkCells([])}>Xóa chọn</button></>}
                 </div>
