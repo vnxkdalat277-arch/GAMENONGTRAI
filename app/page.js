@@ -116,10 +116,12 @@ export default function Home() {
     setMsg('Đăng nhập thành công ạ Sếp.'); load();
   }
   async function finishFarm() {
-    if (points.length < 3) { setMsg('Sếp chấm ít nhất 3 góc vườn giúp em ạ.'); return; }
-    const built = buildCells(points);
+    if (points.length < 1) { setMsg('Sếp chạm một điểm vườn trên bản đồ giúp em ạ.'); return; }
+    const c = points[0], dLat = 40 / 111320, dLng = 40 / (111320 * Math.cos(c.lat * Math.PI / 180));
+    const square = [{lat:c.lat-dLat,lng:c.lng-dLng},{lat:c.lat-dLat,lng:c.lng+dLng},{lat:c.lat+dLat,lng:c.lng+dLng},{lat:c.lat+dLat,lng:c.lng-dLng}];
+    const built = buildCells(square); built.center = c;
     if (!built.cells.length) { setMsg('Vườn nhỏ quá, chưa chia được ô 2m ạ. Sếp khoanh rộng hơn giúp em.'); return; }
-    const ok = await act({ type: 'setFarm', polygon: points, ...built }, `Đã chốt vườn thật ${Math.round(built.areaM2).toLocaleString('vi-VN')} m², chia ${built.cells.length} ô đất ạ.`);
+    const ok = await act({ type: 'setFarm', polygon: square, ...built }, `Đã chốt vườn thật ${Math.round(built.areaM2).toLocaleString('vi-VN')} m², chia ${built.cells.length} ô đất ạ.`);
     if (ok) { setPoints([]); setTab('farm'); }
   }
   async function cellClick(cell, index) {
@@ -227,18 +229,18 @@ export default function Home() {
       <main className="game-main">
         {tab === 'farm' && <>
           {!farm && <div className="card">
-            <h2>🛰️ Khoanh mảnh vườn thật của Sếp</h2>
-            <p className="note">Chạm lên bản đồ vệ tinh để chấm từng góc vườn thật, ít nhất 3 điểm. Hình dáng và vị trí này sẽ thành nông trại 2D của Sếp, đồng thời hiện ghim tên Sếp trên bản đồ tổng cho mọi người chơi thấy ạ.</p>
+            <h2>📍 Chọn điểm vườn của Sếp</h2>
+            <p className="note">Chạm một điểm trên bản đồ để đặt vườn. Bản đồ tổng chỉ thể hiện điểm vườn của Sếp, không cần chọn ranh giới. Vào farm rồi Sếp tự quy hoạch đất và xây dựng theo ý mình ạ.</p>
             <div className="row">
               <input style={{ flex: 1, minWidth: 200 }} placeholder="Tìm địa điểm, ví dụ: Cầu Đất, Đà Lạt" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && searchPlace()} />
               <button onClick={searchPlace}>Tìm</button>
               <button className="ghost" onClick={() => navigator.geolocation?.getCurrentPosition(p => { setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }); setZoom(18); })}>📍 Vị trí của tôi</button>
             </div>
             <SatelliteMap center={center} setCenter={setCenter} zoom={zoom} setZoom={setZoom}
-              drawPoints={points} onMapClick={(lat, lng) => setPoints(p => [...p, { lat, lng }])} />
+              drawPoints={points.slice(0,1)} onMapClick={(lat, lng) => setPoints([{ lat, lng }])} />
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="big" onClick={finishFarm}>🏡 Chốt vườn & dựng nông trại 2D ({points.length} điểm)</button>
-              <button className="ghost" onClick={() => setPoints(p => p.slice(0, -1))}>Hoàn tác điểm</button>
+              <button className="big" onClick={finishFarm}>🏡 Dựng farm tại điểm này</button>
+              <button className="ghost" onClick={() => setPoints(p => p.slice(0, -1))}>Bỏ điểm</button>
               <button className="warn" onClick={() => setPoints([])}>Làm lại</button>
             </div>
           </div>}
@@ -248,10 +250,6 @@ export default function Home() {
               <Farm2D farm={farm} plots={state.plots} structures={state.structures} buildings={state.buildings} animals={state.animals}
                 now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username}
                 buildTool={mode === 'build' ? buildTool : null} />
-              <div className="row" style={{ marginBottom: 8 }}>
-                <a className="ghost" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/@${farm.center.lat},${farm.center.lng},18z/data=!3m1!1e3`}>🗺️ Mở vị trí thật trên Google Maps vệ tinh</a>
-                <span className="note">Vị trí lấy theo tọa độ thật; vào farm rồi Sếp xây và quy hoạch thế nào tùy ý ạ.</span>
-              </div>
               <div className="stage-badge">
                 🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
                 {readyIds.length > 0 && <> · ✨ {readyIds.length} ô chín</>}
