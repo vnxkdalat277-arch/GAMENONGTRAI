@@ -1,6 +1,6 @@
-# Real-World Farm — Game nông trại bản đồ thật
+# Real-World Farm 3D — Nông trại trên vườn thật
 
-Người chơi khoanh đúng mảnh vườn thật của mình trên bản đồ vệ tinh, chia lưới ô 2m × 2m, mở khóa 50 ô đầu, gieo trồng theo thời tiết thật (Open-Meteo), chế biến, buôn bán với hàng xóm thật trong bán kính 20km. Không pay-to-win: tiến trình đến từ cày cuốc trong game.
+Người chơi khoanh đúng mảnh vườn thật của mình trên bản đồ vệ tinh. Hình dáng và vị trí vườn quyết định bố cục nông trại 3D (Three.js): mặt đất là ảnh vệ tinh thật của mảnh vườn, ô đất 2m × 2m theo đúng ranh, nhà/chuồng/công trình, cây trồng lớn dần theo giờ máy chủ, gà bò đi lại trong sân. Ngày đêm theo giờ địa phương tại vườn, thời tiết thật Open-Meteo (mưa/nắng/sương) hiển thị trong cảnh 3D và ảnh hưởng tốc độ cây lớn. Bản đồ tổng vệ tinh hiện ghim tên mọi người chơi tại vườn thật của họ, cập nhật gần thời gian thực mỗi 15 giây; bấm ghim để xem nông trại 3D của họ và ghé tưới giúp. Có kho, chế biến, chợ nông sản, hàng xóm 20km. Không pay-to-win.
 
 ## Chạy thử cục bộ
 
@@ -35,7 +35,6 @@ Tuyệt đối không commit `TURSO_AUTH_TOKEN` hay `AUTH_SECRET` lên GitHub.
 
 ## Lộ trình chỉnh sửa dần
 
-- Đồng hồ kép đầy đủ: buff mưa thật, nhà kính, tưới nhỏ giọt, quỹ thời gian.
-- Ghé thăm vườn hàng xóm trên bản đồ, phụ tưới từng ô.
+- Nhà kính, tưới nhỏ giọt, quỹ thời gian.
 - Giới hạn kho Silo/Barn và nâng cấp bằng vật phẩm thu hoạch.
 - PWA cài ra màn hình chính, Dockerfile để chuyển về tự host NAS.

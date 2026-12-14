@@ -1,12 +1,11 @@
 'use client';
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { CROPS, PRODUCTS, ITEMS, progress } from '../lib/game';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, progress, weatherLabel } from '../lib/game';
+import SatelliteMap from '../components/SatelliteMap';
 
-const TILE = 256;
-const lonToX = (lon, z) => ((lon + 180) / 360) * 2 ** z * TILE;
-const latToY = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z * TILE; };
-const xToLon = (x, z) => x / (2 ** z * TILE) * 360 - 180;
-const yToLat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / (2 ** z * TILE)))) * 180 / Math.PI;
+const Farm3D = dynamic(() => import('../components/Farm3D'), { ssr: false, loading: () => <div className="farm3d loading3d">🌱 Đang dựng nông trại 3D trên mảnh vườn thật của Sếp…</div> });
+
 function pointInPolygon(pt, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -29,8 +28,17 @@ function buildCells(polygon) {
     if (pointInPolygon(c, polygon)) cells.push({ id: `${Math.round(x)}_${Math.round(y)}`, lat: c.lat, lng: c.lng });
     if (cells.length >= 5000) break;
   }
+  // Ô mở khóa đầu tiên nằm giữa vườn, mở rộng dần ra rìa như game nông trại.
+  cells.sort((a, b) => ((a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2) - ((b.lat - center.lat) ** 2 + (b.lng - center.lng) ** 2));
   return { center, areaM2: area, cells };
 }
+const distKm = (a, b) => {
+  if (!a || !b) return null;
+  const R = 6371, p = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * p / 2) ** 2 + Math.cos(a.lat * p) * Math.cos(b.lat * p) * Math.sin((b.lng - a.lng) * p / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 10) / 10;
+};
+const fmtTime = sec => sec >= 3600 ? `${Math.floor(sec / 3600)} giờ ${Math.floor(sec % 3600 / 60)} phút` : sec >= 60 ? `${Math.ceil(sec / 60)} phút` : `${Math.max(0, sec)} giây`;
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -40,36 +48,60 @@ export default function Home() {
   const [auth, setAuth] = useState({ mode: 'login', email: '', username: '', password: '' });
   const [center, setCenter] = useState({ lat: 11.9404, lng: 108.4583 });
   const [zoom, setZoom] = useState(17);
+  const [worldCenter, setWorldCenter] = useState({ lat: 11.9404, lng: 108.4583 });
+  const [worldZoom, setWorldZoom] = useState(14);
   const [points, setPoints] = useState([]);
   const [crop, setCrop] = useState('rau');
   const [tool, setTool] = useState('plant');
   const [tab, setTab] = useState('farm');
-  const [weather, setWeather] = useState(null);
-  const [social, setSocial] = useState({ neighbors: [], market: [] });
-  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
+  const [social, setSocial] = useState({ neighbors: [], market: [], players: [] });
+  const [selectedCell, setSelectedCell] = useState(null);
+  const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [visit, setVisit] = useState(null);
   const [search, setSearch] = useState('');
-  const mapRef = useRef(null);
-  const dragRef = useRef(null);
-  const [, force] = useState(0);
+  const [lastSync, setLastSync] = useState(null);
+  const offsetRef = useRef(0);
+  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
 
   const load = useCallback(async () => {
-    const r = await fetch('/api/state'); const d = await r.json();
-    setUser(d.user); setState(d.state || null); setUsingTurso(d.usingTurso);
-    if (d.state?.farm?.center) setCenter(d.state.farm.center);
+    try {
+      const r = await fetch('/api/state'); const d = await r.json();
+      if (d.serverNow) offsetRef.current = d.serverNow - Math.floor(Date.now() / 1000);
+      setUser(d.user); setState(d.state || null); setUsingTurso(d.usingTurso);
+      setLastSync(Math.floor(Date.now() / 1000));
+    } catch { /* giữ trạng thái cũ */ }
   }, []);
-  useEffect(() => { load(); const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => clearInterval(t); }, [load]);
-  useEffect(() => { const onR = () => force(x => x + 1); window.addEventListener('resize', onR); return () => window.removeEventListener('resize', onR); }, []);
-  useEffect(() => {
-    const c = state?.farm?.center || center;
-    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code&timezone=auto`)
-      .then(r => r.json()).then(d => setWeather(d.current)).catch(() => {});
-  }, [state?.farm?.center?.lat]); // eslint-disable-line
+  const loadSocial = useCallback(async () => {
+    try {
+      const r = await fetch('/api/social'); const d = await r.json();
+      if (r.ok) { setSocial(d); setLastSync(Math.floor(Date.now() / 1000)); }
+    } catch { /* giữ dữ liệu cũ */ }
+  }, []);
 
-  async function act(body) {
+  useEffect(() => {
+    load();
+    const tick = setInterval(() => setNow(Math.floor(Date.now() / 1000) + offsetRef.current), 1000);
+    const poll = setInterval(() => { load(); }, 15000); // gần thời gian thực
+    return () => { clearInterval(tick); clearInterval(poll); };
+  }, [load]);
+  useEffect(() => {
+    if (!user) return;
+    loadSocial();
+    const poll = setInterval(loadSocial, 15000); // người chơi mới hiện trên bản đồ tổng
+    return () => clearInterval(poll);
+  }, [user, loadSocial]);
+  useEffect(() => {
+    if (state?.farm?.center) { setCenter(state.farm.center); setWorldCenter(state.farm.center); }
+  }, [state?.farm?.center?.lat]); // eslint-disable-line
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 4500); return () => clearTimeout(t); }, [msg]);
+
+  async function act(body, okMsg = 'Xong rồi ạ Sếp.') {
     const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json();
     if (!r.ok) { setMsg(d.error || 'Có lỗi ạ.'); return null; }
-    setState(d.state); setMsg('Xong rồi ạ Sếp.'); return d;
+    if (d.serverNow) offsetRef.current = d.serverNow - Math.floor(Date.now() / 1000);
+    setState(d.state); setMsg(okMsg); loadSocial();
+    return d;
   }
   async function doAuth(e) {
     e.preventDefault();
@@ -78,43 +110,22 @@ export default function Home() {
     if (!r.ok) { setMsg(d.error); return; }
     setMsg('Đăng nhập thành công ạ Sếp.'); load();
   }
-  async function loadSocial() {
-    const r = await fetch('/api/social'); const d = await r.json();
-    if (r.ok) setSocial(d);
-  }
-  useEffect(() => { if (user && tab !== 'farm') loadSocial(); }, [tab, user]); // eslint-disable-line
-
-  const mapEl = mapRef.current;
-  const W = mapEl?.clientWidth || 900, H = mapEl?.clientHeight || 500;
-  const cx = lonToX(center.lng, zoom), cy = latToY(center.lat, zoom);
-  const toScreen = (lat, lng) => ({ x: lonToX(lng, zoom) - cx + W / 2, y: latToY(lat, zoom) - cy + H / 2 });
-  const tiles = [];
-  for (let tx = Math.floor((cx - W / 2) / TILE); tx <= Math.floor((cx + W / 2) / TILE); tx++)
-    for (let ty = Math.floor((cy - H / 2) / TILE); ty <= Math.floor((cy + H / 2) / TILE); ty++)
-      tiles.push({ tx, ty, left: tx * TILE - cx + W / 2, top: ty * TILE - cy + H / 2 });
-  const cellPx = Math.max(10, (2 / (156543.03 * Math.cos(center.lat * Math.PI / 180) / 2 ** zoom)));
-
-  function mapClick(e) {
-    if (dragRef.current?.moved) return;
-    const rect = mapRef.current.getBoundingClientRect();
-    const x = cx + (e.clientX - rect.left - W / 2), y = cy + (e.clientY - rect.top - H / 2);
-    if (!state?.farm) setPoints(p => [...p, { lat: yToLat(y, zoom), lng: xToLon(x, zoom) }]);
-  }
   async function finishFarm() {
     if (points.length < 3) { setMsg('Sếp chấm ít nhất 3 góc vườn giúp em ạ.'); return; }
     const built = buildCells(points);
     if (!built.cells.length) { setMsg('Vườn nhỏ quá, chưa chia được ô 2m ạ. Sếp khoanh rộng hơn giúp em.'); return; }
-    await act({ type: 'setFarm', polygon: points, ...built });
-    setPoints([]);
+    const ok = await act({ type: 'setFarm', polygon: points, ...built }, `Đã chốt vườn thật ${Math.round(built.areaM2).toLocaleString('vi-VN')} m², chia ${built.cells.length} ô đất 3D ạ.`);
+    if (ok) { setPoints([]); setTab('farm'); }
   }
   async function cellClick(cell, index) {
-    if (!state.farm || index >= state.farm.unlocked) { setMsg('Ô này chưa mở khóa ạ.'); return; }
+    setSelectedCell(cell.id);
+    if (!state.farm || index >= state.farm.unlocked) { setMsg('Ô này chưa mở khóa ạ Sếp. Lên cấp 2 rồi mở thêm đất nhé ạ.'); return; }
     const plot = state.plots[cell.id];
-    if (tool === 'plant' && !plot) await act({ type: 'plant', crop, cellIds: [cell.id] });
-    else if (tool === 'water' && plot) await act({ type: 'care', kind: 'water', cellId: cell.id });
-    else if (tool === 'fertilize' && plot) await act({ type: 'care', kind: 'fertilize', cellId: cell.id });
-    else if (plot && progress(plot, now) >= 1) await act({ type: 'harvest', cellIds: [cell.id] });
-    else if (plot) setMsg(`Cây đang lớn ${Math.round(progress(plot, now) * 100)}% ạ.`);
+    if (plot && progress(plot, now) >= 1) await act({ type: 'harvest', cellIds: [cell.id] }, `Thu hoạch ${CROPS[plot.crop].name} xong ạ.`);
+    else if (!plot) await act({ type: 'plant', crop, cellIds: [cell.id] }, `Đã gieo ${CROPS[crop].name} ạ.`);
+    else if (tool === 'water') await act({ type: 'care', kind: 'water', cellId: cell.id }, 'Đã tưới, cây lớn nhanh thêm ạ.');
+    else if (tool === 'fertilize') await act({ type: 'care', kind: 'fertilize', cellId: cell.id }, 'Đã bón phân hữu cơ, tốc độ x2 ạ.');
+    else setMsg(`${CROPS[plot.crop].icon} ${CROPS[plot.crop].name} đang lớn ${Math.round(progress(plot, now) * 100)}%, còn khoảng ${fmtTime(Math.ceil(CROPS[plot.crop].growSec * (1 - progress(plot, now))))} ạ.`);
   }
   async function searchPlace() {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(search)}`);
@@ -122,115 +133,227 @@ export default function Home() {
     if (d[0]) { setCenter({ lat: Number(d[0].lat), lng: Number(d[0].lon) }); setZoom(17); }
     else setMsg('Chưa tìm thấy địa điểm này ạ.');
   }
+  async function openVisit(player) {
+    setSelectedPlayer(player);
+    const r = await fetch(`/api/player?id=${encodeURIComponent(player.userId)}`);
+    const d = await r.json();
+    if (r.ok) setVisit(d); else setMsg(d.error || 'Chưa xem được vườn này ạ.');
+  }
 
-  if (!user) return (
-    <><header><h1>🌱 Real-World Farm</h1><span>Game nông trại bản đồ thật</span></header>
-    <main><div className="card" style={{ maxWidth: 460, margin: '30px auto' }}>
-      <h2>{auth.mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h2>
-      <p className="note">Khoanh đúng mảnh vườn thật của Sếp trên bản đồ vệ tinh, chia lưới 2m × 2m, gieo trồng theo thời tiết thật, buôn bán với hàng xóm thật. Không pay-to-win ạ.</p>
-      <form onSubmit={doAuth} style={{ display: 'grid', gap: 10 }}>
-        {auth.mode === 'register' && <input placeholder="Tên nông dân" value={auth.username} onChange={e => setAuth({ ...auth, username: e.target.value })} />}
-        <input placeholder="Email" type="email" required value={auth.email} onChange={e => setAuth({ ...auth, email: e.target.value })} />
-        <input placeholder="Mật khẩu (từ 6 ký tự)" type="password" required value={auth.password} onChange={e => setAuth({ ...auth, password: e.target.value })} />
-        <button>{auth.mode === 'login' ? 'Đăng nhập' : 'Đăng ký và chơi'}</button>
-      </form>
-      <p><button className="ghost" onClick={() => setAuth({ ...auth, mode: auth.mode === 'login' ? 'register' : 'login' })}>{auth.mode === 'login' ? 'Chưa có tài khoản, đăng ký ạ' : 'Đã có tài khoản, đăng nhập ạ'}</button></p>
-      {msg && <p className="err">{msg}</p>}
-      <p className="note">{usingTurso ? 'Dữ liệu đang lưu trên Turso ạ.' : 'Bản chạy thử cục bộ, chưa nối Turso ạ.'}</p>
-    </div></main></>
+  if (!user || !state) return (
+    <div className="auth-wrap">
+      <div className="auth-hero">
+        <h1>🌾 Real-World Farm 3D</h1>
+        <p>Nông trại 3D dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, hình dáng vườn quyết định bố cục 3D, ngày đêm và thời tiết theo vị trí thật, mọi người chơi cùng hiện trên bản đồ tổng.</p>
+        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại 3D</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌧️ Thời tiết thật</span></div>
+      </div>
+      <div className="card auth-card">
+        <h2>{auth.mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h2>
+        <form onSubmit={doAuth} style={{ display: 'grid', gap: 10 }}>
+          {auth.mode === 'register' && <input placeholder="Tên nông dân" value={auth.username} onChange={e => setAuth({ ...auth, username: e.target.value })} />}
+          <input placeholder="Email" type="email" required value={auth.email} onChange={e => setAuth({ ...auth, email: e.target.value })} />
+          <input placeholder="Mật khẩu (từ 6 ký tự)" type="password" required value={auth.password} onChange={e => setAuth({ ...auth, password: e.target.value })} />
+          <button className="big">{auth.mode === 'login' ? '▶ Vào nông trại' : '🌱 Đăng ký và chơi'}</button>
+        </form>
+        <p><button className="ghost" onClick={() => setAuth({ ...auth, mode: auth.mode === 'login' ? 'register' : 'login' })}>{auth.mode === 'login' ? 'Chưa có tài khoản, đăng ký ạ' : 'Đã có tài khoản, đăng nhập ạ'}</button></p>
+        {msg && <p className="err">{msg}</p>}
+        <p className="note">{usingTurso ? 'Dữ liệu đang lưu trên Turso ạ.' : 'Bản chạy thử cục bộ, chưa nối Turso ạ.'} Không pay-to-win ạ.</p>
+      </div>
+    </div>
   );
 
-  const farm = state?.farm;
+  const farm = state.farm;
+  const weather = state.weather;
+  const localHour = weather ? ((now + (weather.utcOffset ?? 25200)) % 86400) / 3600 : null;
+  const localClock = localHour == null ? '' : `${String(Math.floor(localHour)).padStart(2, '0')}:${String(Math.floor((localHour % 1) * 60)).padStart(2, '0')}`;
+  const readyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => state.plots[c.id] && progress(state.plots[c.id], now) >= 1).map(c => c.id) : [];
+  const emptyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => !state.plots[c.id]).map(c => c.id) : [];
+  const xpBase = 50 * (state.profile.level - 1) ** 2, xpNext = 50 * state.profile.level ** 2;
+  const players = (social.players || []).map(p => ({ ...p, mine: p.userId === user.id }));
+  const selPlot = selectedCell ? state.plots[selectedCell] : null;
+
   return (
-    <><header><h1>🌱 Real-World Farm</h1>
-      <div className="row"><span>👨‍🌾 {user.username} · Cấp {state.profile.level} · 🪙 {state.profile.coins} xu · ⭐ {state.profile.xp} XP</span>
-      <button className="ghost" onClick={async () => { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'logout' }) }); load(); }}>Đăng xuất</button></div>
-    </header>
-    <main>
-      {msg && <p className="ok">{msg}</p>}
-      <div className="row tabs">
-        {[['farm', '🌾 Nông trại'], ['inventory', '🎒 Kho & chế biến'], ['social', '🏡 Hàng xóm & chợ']].map(([k, label]) =>
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}
-        <span className="note">{weather ? `Thời tiết tại vườn: ${weather.temperature_2m}°C, ẩm ${weather.relative_humidity_2m}%, mưa ${weather.precipitation}mm` : 'Đang lấy thời tiết thật…'}</span>
-      </div>
+    <div className="game-shell">
+      <header className="hud">
+        <div className="hud-brand">🌾 <b>Real-World Farm 3D</b></div>
+        <div className="hud-res">
+          <span className="res">👨‍🌾 {user.username}</span>
+          <span className="res level">⭐ Cấp {state.profile.level}
+            <span className="xpbar"><i style={{ width: `${Math.min(100, (state.profile.xp - xpBase) / Math.max(1, xpNext - xpBase) * 100)}%` }} /></span>
+            {state.profile.xp} XP</span>
+          <span className="res coins">🪙 {state.profile.coins.toLocaleString('vi-VN')} xu</span>
+          <span className="res">♻️ {state.inventory.phan_huu_co || 0} phân</span>
+          {farm && <span className="res weather">{weatherLabel(weather)}{weather ? ` · ${weather.temp}°C · 🕐 ${localClock} tại vườn` : ''}</span>}
+          <span className="res sync">● {lastSync ? `đồng bộ ${Math.max(0, Math.floor(Date.now() / 1000) - lastSync)} giây trước` : 'đang đồng bộ'}</span>
+          <button className="ghost small" onClick={async () => { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'logout' }) }); setUser(null); setState(null); }}>Đăng xuất</button>
+        </div>
+      </header>
 
-      {tab === 'farm' && <>
-        <div className="card">
+      {msg && <div className="toast">{msg}</div>}
+
+      <main className="game-main">
+        {tab === 'farm' && <>
+          {!farm && <div className="card">
+            <h2>🛰️ Khoanh mảnh vườn thật của Sếp</h2>
+            <p className="note">Chạm lên bản đồ vệ tinh để chấm từng góc vườn thật, ít nhất 3 điểm. Hình dáng và vị trí này sẽ thành nông trại 3D của Sếp, đồng thời hiện ghim tên Sếp trên bản đồ tổng cho mọi người chơi thấy ạ.</p>
+            <div className="row">
+              <input style={{ flex: 1, minWidth: 200 }} placeholder="Tìm địa điểm, ví dụ: Cầu Đất, Đà Lạt" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && searchPlace()} />
+              <button onClick={searchPlace}>Tìm</button>
+              <button className="ghost" onClick={() => navigator.geolocation?.getCurrentPosition(p => { setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }); setZoom(18); })}>📍 Vị trí của tôi</button>
+            </div>
+            <SatelliteMap center={center} setCenter={setCenter} zoom={zoom} setZoom={setZoom}
+              drawPoints={points} onMapClick={(lat, lng) => setPoints(p => [...p, { lat, lng }])} />
+            <div className="row" style={{ marginTop: 10 }}>
+              <button className="big" onClick={finishFarm}>🏡 Chốt vườn & dựng nông trại 3D ({points.length} điểm)</button>
+              <button className="ghost" onClick={() => setPoints(p => p.slice(0, -1))}>Hoàn tác điểm</button>
+              <button className="warn" onClick={() => setPoints([])}>Làm lại</button>
+            </div>
+          </div>}
+
+          {farm && <>
+            <div className="farm-stage">
+              <Farm3D farm={farm} plots={state.plots} buildings={state.buildings} animals={state.animals}
+                weather={weather} now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username} />
+              <div className="stage-badge">
+                🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
+                {readyIds.length > 0 && <> · ✨ {readyIds.length} ô chín</>}
+              </div>
+              <div className="stage-hint">Kéo để xoay cảnh · lăn chuột để phóng · bấm ô đất để gieo / chăm / thu hoạch</div>
+            </div>
+
+            <div className="toolbar card">
+              <div className="seed-row">
+                {Object.entries(CROPS).map(([k, v]) => (
+                  <button key={k} className={`seed ${crop === k && tool === 'plant' ? 'on' : ''}`}
+                    onClick={() => { setCrop(k); setTool('plant'); }}>
+                    <span className="seed-icon">{v.icon}</span>{v.name}
+                    <small>{v.seedCost} xu · {fmtTime(v.growSec)}</small>
+                  </button>
+                ))}
+                <button className={`seed ${tool === 'water' ? 'on' : ''}`} onClick={() => setTool('water')}><span className="seed-icon">💧</span>Tưới<small>+20% lớn</small></button>
+                <button className={`seed ${tool === 'fertilize' ? 'on' : ''}`} onClick={() => setTool('fertilize')}><span className="seed-icon">♻️</span>Bón phân<small>tốc độ x2</small></button>
+              </div>
+              <div className="row">
+                <button disabled={!readyIds.length} onClick={() => act({ type: 'harvest', cellIds: readyIds }, `Thu hoạch ${readyIds.length} ô chín xong ạ.`)}>✨ Thu hoạch hết ({readyIds.length})</button>
+                <button className="ghost" disabled={!emptyIds.length} onClick={() => act({ type: 'plant', crop, cellIds: emptyIds.slice(0, 100) }, `Đã gieo ${CROPS[crop].name} khắp ô trống ạ.`)}>🌱 Gieo hết ô trống ({emptyIds.length})</button>
+                <button className="warn" onClick={() => act({ type: 'unlock' })}>Mở thêm 10 ô đất</button>
+                {Object.entries(ANIMALS).map(([k, a]) => {
+                  const count = state.animals?.[k] || 0;
+                  const readyAt = state.animalReadyAt?.[k] || 0;
+                  const ready = count > 0 && now >= readyAt;
+                  return <button key={k} className={ready ? '' : 'ghost'} disabled={!count}
+                    onClick={() => act({ type: 'collectAnimal', animal: k }, `Thu ${a.productName.toLowerCase()} từ ${count} ${a.name.toLowerCase()} xong ạ.`)}>
+                    {a.icon} {a.name} ×{count} · {ready ? `thu ${a.productName.toLowerCase()} ngay` : count ? `còn ${fmtTime(readyAt - now)}` : 'chưa nuôi'}
+                  </button>;
+                })}
+                <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp? Cây đang trồng sẽ mất ạ.')) act({ type: 'clearFarm' }, 'Sếp khoanh vườn mới giúp em ạ.'); }}>🛰️ Khoanh vườn khác</button>
+              </div>
+              {selPlot && <p className="note">{CROPS[selPlot.crop].icon} Ô đang chọn: {CROPS[selPlot.crop].name} lớn {Math.round(progress(selPlot, now) * 100)}%
+                {selPlot.speedFactor && selPlot.speedFactor !== 1 ? ` · thời tiết lúc gieo x${String(selPlot.speedFactor).replace('.', ',')}` : ''}
+                {selPlot.watered ? ' · đã tưới' : ''}{selPlot.boostUntil > now ? ' · đang bón phân x2' : ''}</p>}
+            </div>
+          </>}
+        </>}
+
+        {tab === 'world' && <div className="card">
+          <h2>🗺️ Bản đồ tổng — mọi người chơi trên vườn thật</h2>
+          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật gần thời gian thực mỗi 15 giây. Bấm ghim để xem nông trại 3D của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
           <div className="row">
-            <input style={{ flex: 1, minWidth: 200 }} placeholder="Tìm địa điểm, ví dụ: Cầu Đất, Đà Lạt" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && searchPlace()} />
-            <button onClick={searchPlace}>Tìm</button>
-            <button className="ghost" onClick={() => navigator.geolocation?.getCurrentPosition(p => { setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }); setZoom(18); })}>📍 Vị trí của tôi</button>
-            <button className="ghost" onClick={() => setZoom(z => Math.min(19, z + 1))}>＋</button>
-            <button className="ghost" onClick={() => setZoom(z => Math.max(14, z - 1))}>－</button>
+            <button className="ghost" onClick={() => { if (farm) { setWorldCenter(farm.center); setWorldZoom(14); } }}>🏡 Về vườn của Sếp</button>
+            <button className="ghost" onClick={() => { setWorldCenter({ lat: 15.9, lng: 107.8 }); setWorldZoom(6); }}>🇻🇳 Xem cả Việt Nam</button>
+            <button className="ghost" onClick={loadSocial}>↻ Làm mới ngay</button>
           </div>
-          <p className="note">{farm ? 'Bấm ô đất để gieo, chăm sóc hoặc thu hoạch khi cây chín ạ. Kéo bản đồ để di chuyển.' : 'Chạm lên bản đồ vệ tinh để chấm từng góc vườn thật của Sếp, ít nhất 3 điểm, rồi bấm chốt vườn ạ.'}</p>
-          <div id="map" ref={mapRef} onClick={mapClick}
-            onPointerDown={e => { dragRef.current = { x: e.clientX, y: e.clientY, center, moved: false }; }}
-            onPointerMove={e => { const d = dragRef.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 6) { d.moved = true; setCenter({ lat: yToLat(latToY(d.center.lat, zoom) - dy, zoom), lng: xToLon(lonToX(d.center.lng, zoom) - dx, zoom) }); } }}
-            onPointerUp={() => setTimeout(() => { dragRef.current = null; }, 50)}
-            onWheel={e => setZoom(z => Math.max(14, Math.min(19, z + (e.deltaY < 0 ? 1 : -1))))}>
-            {tiles.map(t => <img key={`${t.tx}_${t.ty}`} className="tile" alt="" src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top }} />)}
-            {points.map((p, i) => { const s = toScreen(p.lat, p.lng); return <div key={i} className="pin" style={{ left: s.x, top: s.y }} />; })}
-            {farm?.cells.map((cell, i) => {
-              const s = toScreen(cell.lat, cell.lng); const plot = state.plots[cell.id];
-              const ready = plot && progress(plot, now) >= 1;
-              return <div key={cell.id} className={`cell ${i >= farm.unlocked ? 'locked' : plot ? 'planted' : 'open'}`}
-                style={{ left: s.x - cellPx / 2, top: s.y - cellPx / 2, width: cellPx, height: cellPx }}
-                onClick={e => { e.stopPropagation(); cellClick(cell, i); }}>
-                {plot ? (ready ? '✨' : CROPS[plot.crop].icon) : ''}
-              </div>;
-            })}
+          <SatelliteMap center={worldCenter} setCenter={setWorldCenter} zoom={worldZoom} setZoom={setWorldZoom}
+            players={players} selectedPlayerId={selectedPlayer?.userId} onPlayer={openVisit} heightClass="world-map" />
+          {selectedPlayer && <div className="player-card">
+            <div>
+              <b>{selectedPlayer.mine ? '🏡' : '👨‍🌾'} {selectedPlayer.username}</b> · Cấp {selectedPlayer.level}
+              {farm && !selectedPlayer.mine ? ` · cách vườn Sếp ${distKm(farm.center, selectedPlayer.center)} km` : ''}
+              <div className="note">Vườn thật {Number(selectedPlayer.areaM2 || 0).toLocaleString('vi-VN')} m² · {selectedPlayer.cells} ô đất · đang trồng {selectedPlayer.planted} ô · 🐔 {selectedPlayer.animals?.ga || 0} · 🐄 {selectedPlayer.animals?.bo || 0}</div>
+            </div>
+            <div className="row">
+              <button onClick={() => openVisit(selectedPlayer)}>🏡 Xem nông trại 3D</button>
+              {!selectedPlayer.mine && <button className="ghost" onClick={() => act({ type: 'helpNeighbor', targetId: selectedPlayer.userId }, `Đã ghé tưới giúp vườn ${selectedPlayer.username} ạ.`)}>💧 Ghé tưới giúp</button>}
+            </div>
+          </div>}
+          <div className="player-list">
+            {players.map(p => (
+              <button key={p.userId} className={`player-row ${selectedPlayer?.userId === p.userId ? 'on' : ''}`}
+                onClick={() => { setWorldCenter(p.center); setWorldZoom(z => Math.max(z, 15)); openVisit(p); }}>
+                <span>{p.mine ? '🏡' : '👨‍🌾'} <b>{p.username}</b>{p.mine ? ' (Sếp)' : ''} · Lv{p.level}</span>
+                <span className="note">{Number(p.areaM2 || 0).toLocaleString('vi-VN')} m² · 🌱 {p.planted} ô{farm && !p.mine ? ` · ${distKm(farm.center, p.center)} km` : ''}</span>
+              </button>
+            ))}
+            {!players.length && <p className="note">Chưa ai khoanh vườn ạ. Sếp khoanh vườn đầu tiên để hiện trên bản đồ tổng nhé ạ.</p>}
           </div>
-          {!farm && <div className="row" style={{ marginTop: 10 }}>
-            <button onClick={finishFarm}>Chốt vườn & chia lưới ({points.length} điểm)</button>
-            <button className="ghost" onClick={() => setPoints(p => p.slice(0, -1))}>Hoàn tác điểm</button>
-            <button className="warn" onClick={() => setPoints([])}>Làm lại</button>
-          </div>}
-          {farm && <div className="row" style={{ marginTop: 10 }}>
-            <select value={crop} onChange={e => setCrop(e.target.value)}>{Object.entries(CROPS).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.name} · {v.seedCost} xu · lớn {v.growSec >= 3600 ? `${v.growSec / 3600} giờ` : `${v.growSec / 60} phút`}</option>)}</select>
-            {[['plant', '🌱 Gieo'], ['water', '💧 Tưới'], ['fertilize', '♻️ Bón phân x2']].map(([k, label]) =>
-              <button key={k} className={tool === k ? '' : 'ghost'} onClick={() => setTool(k)}>{label}</button>)}
-            <button className="warn" onClick={() => act({ type: 'unlock' })}>Mở thêm 10 ô đất</button>
-            <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp?')) act({ type: 'setFarm', polygon: [], cells: [] }).then(() => {}); }}>Khoanh vườn khác</button>
-          </div>}
-        </div>
-        <div className="grid">
-          <div className="stat">Diện tích thật<b>{farm ? `${farm.areaM2.toLocaleString('vi-VN')} m²` : '—'}</b></div>
-          <div className="stat">Tổng ô 2m × 2m<b>{farm?.cells.length || 0}</b></div>
-          <div className="stat">Ô đã mở khóa<b>{farm ? `${farm.unlocked} / ${farm.cells.length}` : '0 / 50'}</b></div>
-          <div className="stat">Đã thu hoạch<b>{state.stats.harvested} ô</b></div>
-        </div>
-      </>}
+        </div>}
 
-      {tab === 'inventory' && <div className="card"><h2>🎒 Kho chứa</h2>
-        <div className="grid">{Object.entries(state.inventory).map(([k, v]) => (
-          <div key={k} className="stat">{ITEMS[k]?.icon || '♻️'} {ITEMS[k]?.name || 'Phân hữu cơ'}<b>{v}</b>
-            {ITEMS[k] && v > 0 && <div className="row"><button onClick={() => act({ type: 'sell', item: k, qty: 1 })}>Bán 1 · {ITEMS[k].sell} xu</button>
-            <button className="ghost" onClick={() => act({ type: 'listMarket', item: k, qty: 1, price: ITEMS[k].sell })}>Đăng chợ</button></div>}
-          </div>))}
+        {tab === 'inventory' && <div className="card"><h2>🎒 Kho chứa</h2>
+          <div className="grid">{Object.entries(state.inventory).map(([k, v]) => (
+            <div key={k} className="stat">{ITEMS[k]?.icon || '♻️'} {ITEMS[k]?.name || 'Phân hữu cơ'}<b>{v}</b>
+              {ITEMS[k] && v > 0 && <div className="row"><button onClick={() => act({ type: 'sell', item: k, qty: 1 })}>Bán 1 · {ITEMS[k].sell} xu</button>
+                <button className="ghost" onClick={() => act({ type: 'listMarket', item: k, qty: 1, price: ITEMS[k].sell })}>Đăng chợ</button></div>}
+            </div>))}
+          </div>
+          <h2>🐔 Chăn nuôi</h2>
+          <div className="grid">{Object.entries(ANIMALS).map(([k, a]) => {
+            const count = state.animals?.[k] || 0;
+            const readyAt = state.animalReadyAt?.[k] || 0;
+            return <div key={k} className="stat">{a.icon} {a.name}<b>{count} con</b>
+              <span className="note">Cho {a.productName.toLowerCase()} mỗi {fmtTime(a.cycleSec)}{count ? (now >= readyAt ? ' · sẵn sàng thu' : ` · còn ${fmtTime(readyAt - now)}`) : ''}</span>
+              <div className="row">
+                <button onClick={() => act({ type: 'buyAnimal', animal: k }, `Đã mua thêm ${a.name.toLowerCase()} ạ.`)}>Mua · {a.cost} xu</button>
+                <button className="ghost" disabled={!count || now < readyAt} onClick={() => act({ type: 'collectAnimal', animal: k })}>Thu {a.productName.toLowerCase()}</button>
+              </div>
+            </div>;
+          })}</div>
+          <h2>🏭 Chế biến</h2>
+          <div className="row">
+            <button disabled={state.buildings.may_xay} onClick={() => act({ type: 'build', building: 'may_xay' })}>Máy xay · 150 xu {state.buildings.may_xay ? '✓' : ''}</button>
+            <button disabled={state.buildings.bep} onClick={() => act({ type: 'build', building: 'bep' })}>Bếp chế biến · 250 xu {state.buildings.bep ? '✓' : ''}</button>
+            <button disabled={state.buildings.xuong_rang} onClick={() => act({ type: 'build', building: 'xuong_rang' })}>Xưởng rang · 400 xu {state.buildings.xuong_rang ? '✓' : ''}</button>
+          </div>
+          <div className="row" style={{ marginTop: 10 }}>{Object.entries(PRODUCTS).map(([k, v]) =>
+            <button key={k} className="ghost" onClick={() => act({ type: 'process', product: k })}>{v.icon} Làm {v.name} ({v.need} {ITEMS[v.from].name})</button>)}</div>
+        </div>}
+
+        {tab === 'social' && <div className="card"><h2>🏡 Hàng xóm trong 20km</h2>
+          {social.neighbors.length === 0 && <p className="note">Chưa có hàng xóm nào gần vườn của Sếp ạ. Mời bạn bè cùng khoanh vườn thật, hoặc xem mọi người trên bản đồ tổng nhé ạ.</p>}
+          {social.neighbors.map(n => <div key={n.userId} className="row spread">
+            <span>👨‍🌾 {n.username} · Cấp {n.level}{n.distanceKm != null ? ` · cách ${n.distanceKm} km` : ''} · {Object.keys(n.plots).length} ô đang trồng</span>
+            <span className="row">
+              <button className="ghost" onClick={() => { setTab('world'); openVisit(players.find(p => p.userId === n.userId) || n); }}>Xem vườn 3D</button>
+              <button onClick={() => act({ type: 'helpNeighbor', targetId: n.userId })}>💧 Ghé tưới giúp</button>
+            </span></div>)}
+          <h2>🛒 Chợ nông sản</h2>
+          {social.market.length === 0 && <p className="note">Chợ chưa có món nào ạ. Sếp đăng bán từ kho chứa nhé ạ.</p>}
+          {social.market.map(m => <div key={m.id} className="row spread">
+            <span>{ITEMS[m.item_id]?.icon} {ITEMS[m.item_id]?.name} × {m.quantity} · {m.price} xu/món · của {m.seller_name}</span>
+            <button onClick={() => act({ type: 'buyMarket', listingId: m.id }).then(loadSocial)}>Mua</button></div>)}
+        </div>}
+
+        <p className="note center">{usingTurso ? 'Dữ liệu lưu trên Turso qua máy chủ ạ.' : 'Đang chạy thử cục bộ, chưa nối Turso ạ.'} Cây lớn theo giờ máy chủ và thời tiết thật tại vườn, chỉnh giờ điện thoại không gian lận được ạ.</p>
+      </main>
+
+      {visit && <div className="visit-overlay" onClick={() => setVisit(null)}>
+        <div className="visit-panel" onClick={e => e.stopPropagation()}>
+          <div className="row spread">
+            <h2>🏡 Nông trại của {visit.username} · Cấp {visit.level}</h2>
+            <button className="ghost" onClick={() => setVisit(null)}>✕ Đóng</button>
+          </div>
+          <p className="note">Vườn thật {Number(visit.farm.areaM2 || 0).toLocaleString('vi-VN')} m² tại vị trí của họ, cây đang lớn theo thời gian thật. Kéo để xoay cảnh ạ.</p>
+          <Farm3D farm={visit.farm} plots={visit.plots} buildings={visit.buildings} animals={visit.animals}
+            weather={visit.weather} now={now} readOnly ownerName={visit.username} />
+          {visit.userId !== user.id && <div className="row" style={{ marginTop: 10 }}>
+            <button onClick={() => act({ type: 'helpNeighbor', targetId: visit.userId }, `Đã ghé tưới giúp vườn ${visit.username} ạ.`)}>💧 Ghé tưới giúp vườn này</button>
+          </div>}
         </div>
-        <h2>🏭 Chế biến</h2>
-        <div className="row">
-          <button disabled={state.buildings.may_xay} onClick={() => act({ type: 'build', building: 'may_xay' })}>Máy xay · 150 xu {state.buildings.may_xay ? '✓' : ''}</button>
-          <button disabled={state.buildings.bep} onClick={() => act({ type: 'build', building: 'bep' })}>Bếp chế biến · 250 xu {state.buildings.bep ? '✓' : ''}</button>
-          <button disabled={state.buildings.xuong_rang} onClick={() => act({ type: 'build', building: 'xuong_rang' })}>Xưởng rang · 400 xu {state.buildings.xuong_rang ? '✓' : ''}</button>
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>{Object.entries(PRODUCTS).map(([k, v]) =>
-          <button key={k} className="ghost" onClick={() => act({ type: 'process', product: k })}>{v.icon} Làm {v.name} ({v.need} {ITEMS[v.from].name})</button>)}</div>
       </div>}
 
-      {tab === 'social' && <div className="card"><h2>🏡 Hàng xóm trong 20km</h2>
-        {social.neighbors.length === 0 && <p className="note">Chưa có hàng xóm nào gần vườn của Sếp ạ. Mời bạn bè cùng khoanh vườn thật nhé ạ.</p>}
-        {social.neighbors.map(n => <div key={n.userId} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid #eee', padding: '8px 0' }}>
-          <span>👨‍🌾 {n.username} · Cấp {n.level}{n.distanceKm != null ? ` · cách ${n.distanceKm} km` : ''} · {Object.keys(n.plots).length} ô đang trồng</span>
-          <button onClick={() => act({ type: 'helpNeighbor', targetId: n.userId })}>💧 Ghé tưới giúp</button></div>)}
-        <h2>🛒 Chợ nông sản</h2>
-        {social.market.length === 0 && <p className="note">Chợ chưa có món nào ạ. Sếp đăng bán từ kho chứa nhé ạ.</p>}
-        {social.market.map(m => <div key={m.id} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid #eee', padding: '8px 0' }}>
-          <span>{ITEMS[m.item_id]?.icon} {ITEMS[m.item_id]?.name} × {m.quantity} · {m.price} xu/món · của {m.seller_name}</span>
-          <button onClick={() => act({ type: 'buyMarket', listingId: m.id }).then(() => loadSocial())}>Mua</button></div>)}
-      </div>}
-      <p className="note">{usingTurso ? 'Dữ liệu lưu trên Turso qua máy chủ ạ.' : 'Đang chạy thử cục bộ, chưa nối Turso ạ.'} Giờ trồng cây tính theo máy chủ, chỉnh giờ điện thoại không gian lận được ạ.</p>
-    </main></>
+      <nav className="bottom-nav">
+        {[['farm', '🏡', 'Nông trại 3D'], ['world', '🗺️', `Bản đồ tổng${players.length ? ` (${players.length})` : ''}`], ['inventory', '🎒', 'Kho & nuôi'], ['social', '🛒', 'Chợ & hàng xóm']].map(([k, icon, label]) =>
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{icon}</span>{label}</button>)}
+      </nav>
+    </div>
   );
 }

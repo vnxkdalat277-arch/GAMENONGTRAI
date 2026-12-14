@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
-import { CROPS, PRODUCTS, ITEMS, defaultState, progress, gainXp } from '../../../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, defaultState, ensureState, progress, gainXp } from '../../../lib/game';
 
 const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
 
@@ -9,7 +9,7 @@ export async function POST(req) {
   if (!userId) return err('Sếp đăng nhập trước giúp em ạ.', 401);
   const user = await getUserById(userId);
   const body = await req.json().catch(() => ({}));
-  const state = (await loadState(userId)) || defaultState();
+  const state = ensureState((await loadState(userId)) || defaultState());
   const now = nowSec();
   const { type } = body;
 
@@ -18,6 +18,28 @@ export async function POST(req) {
     if (!Array.isArray(polygon) || polygon.length < 3 || !Array.isArray(cells) || !cells.length) return err('Vườn chưa hợp lệ ạ.');
     state.farm = { polygon: polygon.slice(0, 100), center, areaM2: Math.round(areaM2), cells: cells.slice(0, 5000), unlocked: Math.min(50, cells.length) };
     state.plots = {};
+    state.weather = null; // lấy lại thời tiết đúng vị trí vườn mới
+  } else if (type === 'clearFarm') {
+    state.farm = null;
+    state.plots = {};
+    state.weather = null;
+  } else if (type === 'buyAnimal') {
+    const a = ANIMALS[body.animal];
+    if (!a) return err('Vật nuôi chưa hợp lệ ạ.');
+    if ((state.animals[body.animal] || 0) >= a.max) return err(`Chuồng ${a.name.toLowerCase()} đã đầy ạ.`);
+    if (state.profile.coins < a.cost) return err(`Cần ${a.cost} xu để mua ${a.name.toLowerCase()} ạ.`);
+    state.profile.coins -= a.cost;
+    state.animals[body.animal] = (state.animals[body.animal] || 0) + 1;
+    if (!state.animalReadyAt[body.animal]) state.animalReadyAt[body.animal] = now + a.cycleSec;
+    gainXp(state, 4);
+  } else if (type === 'collectAnimal') {
+    const a = ANIMALS[body.animal];
+    const count = state.animals[body.animal] || 0;
+    if (!a || !count) return err('Chưa có vật nuôi này ạ.');
+    if (now < (state.animalReadyAt[body.animal] || 0)) return err(`${a.productName} chưa sẵn sàng ạ.`);
+    state.inventory[a.product] = (state.inventory[a.product] || 0) + count;
+    state.animalReadyAt[body.animal] = now + a.cycleSec;
+    gainXp(state, a.xp);
   } else if (type === 'plant') {
     const crop = CROPS[body.crop];
     const ids = (body.cellIds || []).slice(0, 100);
@@ -28,7 +50,8 @@ export async function POST(req) {
     if (!valid.length) return err('Ô này chưa mở khóa hoặc đã có cây ạ.');
     if (state.profile.coins < cost) return err('Chưa đủ xu mua hạt giống ạ.');
     state.profile.coins -= cost;
-    for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostUntil: 0, watered: false };
+    const speedFactor = state.weather?.factor || 1; // thời tiết thật lúc gieo quyết định tốc độ
+    for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostUntil: 0, watered: false, speedFactor };
   } else if (type === 'care') {
     const plot = state.plots[body.cellId];
     if (!plot) return err('Ô này chưa có cây ạ.');
