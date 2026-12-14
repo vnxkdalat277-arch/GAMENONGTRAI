@@ -146,7 +146,6 @@ export default function Home() {
         if (!structure) { setMsg('Ô này chưa có công trình để phá dỡ ạ.'); return; }
         await act({ type: 'removeStructure', cellId: cell.id }, `Đã phá dỡ ${STRUCTURES[structure].name.toLowerCase()}, hoàn 30% vật liệu ạ.`);
       } else if (structure) setMsg(`Ô này đang là ${STRUCTURES[structure].icon} ${STRUCTURES[structure].name} ạ. Sếp chọn phá dỡ nếu muốn xây lại nhé ạ.`);
-      else if (state.plots[cell.id]) setMsg('Ô này đang có cây trồng ạ. Thu hoạch xong rồi xây nhé ạ.');
       else await act({ type: 'placeStructure', structure: buildTool, cellId: cell.id },
         `Đã xây ${STRUCTURES[buildTool].icon} ${STRUCTURES[buildTool].name} ạ. Nông trại của Sếp ngày càng ra dáng thị trấn nhỏ rồi ạ.`);
       return;

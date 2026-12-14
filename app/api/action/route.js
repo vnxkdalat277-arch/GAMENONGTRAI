@@ -8,7 +8,7 @@ function nearestEmpty(state, anchorId, count, ignore=new Set()) {
   const unlocked = state.farm.cells.slice(0, state.farm.unlocked);
   const anchor = unlocked.find(c=>c.id===anchorId); if(!anchor) return [];
   const a=cellXY(anchorId);
-  return unlocked.filter(c=>!ignore.has(c.id) && !state.structures[c.id] && !state.plots[c.id] && !state.animalCells?.[c.id])
+  return unlocked.filter(c=>!ignore.has(c.id) && !state.structures[c.id] && !state.animalCells?.[c.id])
     .sort((u,v)=>{const U=cellXY(u.id),V=cellXY(v.id);return ((U.x-a.x)**2+(U.y-a.y)**2)-((V.x-a.x)**2+(V.y-a.y)**2);})
     .slice(0,count).map(c=>c.id);
 }
@@ -17,7 +17,7 @@ function placeGroup(state, structure, anchorId) {
   const cells = nearestEmpty(state, anchorId, size);
   if (cells.length < size) return null;
   const gid = uid();
-  for (const id of cells) { state.structures[id]=structure; state.structureGroups[id]=gid; }
+  for (const id of cells) { delete state.plots[id]; state.structures[id]=structure; state.structureGroups[id]=gid; }
   return cells;
 }
 
@@ -36,7 +36,7 @@ export async function POST(req) {
   if (type === 'setFarm') {
     const { polygon, center, areaM2, cells } = body;
     if (!Array.isArray(polygon) || polygon.length < 3 || !Array.isArray(cells) || !cells.length) return err('Vườn chưa hợp lệ ạ.');
-    state.farm = { polygon: polygon.slice(0, 100), center, areaM2: Math.round(areaM2), cells: cells.slice(0, 5000), unlocked: Math.min(50, cells.length) };
+    state.farm = { polygon: polygon.slice(0, 100), center, areaM2: Math.round(areaM2), cells: cells.slice(0, 5000), unlocked: cells.length };
     state.plots = {};
     state.structures = {};
   } else if (type === 'clearFarm') {

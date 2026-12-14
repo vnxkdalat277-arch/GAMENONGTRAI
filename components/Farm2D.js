@@ -244,7 +244,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
     let downAt = null, pinchDist = 0;
     const pickCell = (sx, sy) => {
       const w = toWorld(sx, sy);
-      let best = null, bestD = 1.9;
+      let best = null, bestD = 3.2;
       for (const c of cells) {
         const d = Math.hypot(c.x - w.x, c.y - w.y);
         if (d < bestD) { bestD = d; best = c; }
@@ -281,7 +281,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
         const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.size === 1) {
-          if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) downAt.moved = true;
+          if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 14) downAt.moved = true;
           if (downAt?.moved) { cam.ox += dx; cam.oy += dy; }
         } else if (pointers.size === 2) {
           const [a, b] = [...pointers.values()];
@@ -298,7 +298,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
     };
     const onUp = e => {
       pointers.delete(e.pointerId);
-      if (downAt && !downAt.moved && Date.now() - downAt.t < 600 && !propsRef.current.readOnly) {
+      if (downAt && !downAt.moved && Date.now() - downAt.t < 1200 && !propsRef.current.readOnly) {
         const rect = canvas.getBoundingClientRect();
         const cell = pickCell(e.clientX - rect.left, e.clientY - rect.top);
         if (cell) { spawnFx(cell); propsRef.current.onCell?.(cell, cell.i); }
