@@ -75,10 +75,19 @@ export async function POST(req) {
     state.inventory.phan_huu_co = (state.inventory.phan_huu_co || 0) + (done >= 5 ? 1 : 0);
   } else if (type === 'sell') {
     const item = ITEMS[body.item];
-    const qty = Math.max(1, Math.min(999, Number(body.qty) || 1));
-    if (!item || (state.inventory[body.item] || 0) < qty) return err('Kho chưa đủ món này ạ.');
+    const have = state.inventory[body.item] || 0;
+    const qty = body.qty === 'all' ? have : Math.max(1, Math.min(9999, Number(body.qty) || 1));
+    if (!item || have < qty || qty < 1) return err('Kho chưa đủ món này ạ.');
     state.inventory[body.item] -= qty;
     state.profile.coins += item.sell * qty;
+  } else if (type === 'sellAll') {
+    let total = 0;
+    for (const [key, item] of Object.entries(ITEMS)) {
+      const qty = state.inventory[key] || 0;
+      if (qty > 0) { total += item.sell * qty; state.inventory[key] = 0; }
+    }
+    if (!total) return err('Kho chưa có vật phẩm nào để bán ạ.');
+    state.profile.coins += total;
   } else if (type === 'placeStructure') {
     // Xây dựng / phân vùng: máy chủ kiểm tra ô, cấp, xu, cây đang trồng.
     const def = STRUCTURES[body.structure];

@@ -347,9 +347,15 @@ export default function Home() {
         </div>}
 
         {tab === 'inventory' && <div className="card"><h2>🎒 Kho chứa</h2>
+          {(() => { const total = Object.entries(ITEMS).reduce((s, [k, it]) => s + (state.inventory[k] || 0) * it.sell, 0); return total > 0 && <div className="row" style={{ marginBottom: 10 }}>
+            <button onClick={() => { if (confirm(`Bán nhanh toàn bộ kho lấy ${total} xu ạ Sếp?`)) act({ type: 'sellAll' }, `Đã bán nhanh toàn bộ kho, nhận ${total} xu ạ.`); }}>⚡ Bán nhanh tất cả · {total} xu</button>
+          </div>; })()}
           <div className="grid">{Object.entries(state.inventory).map(([k, v]) => (
             <div key={k} className="stat">{ITEMS[k]?.icon || '♻️'} {ITEMS[k]?.name || 'Phân hữu cơ'}<b>{v}</b>
-              {ITEMS[k] && v > 0 && <div className="row"><button onClick={() => act({ type: 'sell', item: k, qty: 1 })}>Bán 1 · {ITEMS[k].sell} xu</button>
+              {ITEMS[k] && v > 0 && <div className="row">
+                <button onClick={() => act({ type: 'sell', item: k, qty: 1 })}>Bán 1</button>
+                {v >= 10 && <button onClick={() => act({ type: 'sell', item: k, qty: 10 })}>Bán 10</button>}
+                <button onClick={() => act({ type: 'sell', item: k, qty: 'all' }, `Đã bán hết ${v} ${ITEMS[k].name.toLowerCase()}, nhận ${v * ITEMS[k].sell} xu ạ.`)}>Bán hết · {v * ITEMS[k].sell} xu</button>
                 <button className="ghost" onClick={() => act({ type: 'listMarket', item: k, qty: 1, price: ITEMS[k].sell })}>Đăng chợ</button></div>}
             </div>))}
           </div>
