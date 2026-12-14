@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp } from '../../../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc } from '../../../lib/game';
 
 const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
 
@@ -12,6 +12,7 @@ export async function POST(req) {
   const state = ensureState((await loadState(userId)) || defaultState());
   const now = nowSec();
   const { type } = body;
+  runNpc(state, now);
 
   if (type === 'setFarm') {
     const { polygon, center, areaM2, cells } = body;
@@ -103,6 +104,31 @@ export async function POST(req) {
     // Xưởng chế biến đặt trên bản đồ cũng mở khóa chế biến tương ứng.
     if (body.structure in state.buildings) state.buildings[body.structure] = true;
     gainXp(state, def.xp);
+  } else if (type === 'placeStructures') {
+    const def = STRUCTURES[body.structure];
+    if (!def || !state.farm) return err('Công trình chưa hợp lệ hoặc chưa có vườn ạ.');
+    if (state.profile.level < def.level) return err(`${def.name} cần cấp ${def.level} ạ Sếp.`);
+    const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
+    const valid = [...new Set(body.cellIds || [])].slice(0, 200).filter(id => unlockedIds.has(id) && !state.structures[id] && !state.plots[id]);
+    if (!valid.length) return err('Chưa có ô trống hợp lệ để xây ạ.');
+    const affordable = Math.min(valid.length, Math.floor(state.profile.coins / def.cost));
+    if (!affordable) return err(`Cần ${def.cost} xu cho mỗi ${def.name.toLowerCase()} ạ.`);
+    for (const id of valid.slice(0, affordable)) state.structures[id] = body.structure;
+    state.profile.coins -= def.cost * affordable;
+    if (body.structure in state.buildings) state.buildings[body.structure] = true;
+    gainXp(state, def.xp * affordable);
+  } else if (type === 'removeStructures') {
+    const ids = [...new Set(body.cellIds || [])].slice(0, 200).filter(id => state.structures[id] && !state.plots[id]);
+    if (!ids.length) return err('Chưa có công trình hợp lệ để phá dỡ ạ.');
+    for (const id of ids) {
+      const cur = state.structures[id]; delete state.structures[id];
+      state.profile.coins += Math.floor((STRUCTURES[cur]?.cost || 0) * 0.3);
+      if (cur in state.buildings && !Object.values(state.structures).includes(cur)) state.buildings[cur] = false;
+    }
+  } else if (type === 'setNpc') {
+    state.npc.enabled = !!body.enabled;
+    if (CROPS[body.crop]) state.npc.crop = body.crop;
+    if (state.npc.enabled) runNpc(state, now);
   } else if (type === 'removeStructure') {
     const cur = state.structures[body.cellId];
     if (!cur) return err('Ô này chưa có công trình để phá dỡ ạ.');
