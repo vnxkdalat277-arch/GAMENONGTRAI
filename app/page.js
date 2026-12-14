@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, farmStats, progress, gameClock } from '../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, ACHIEVEMENTS, farmStats, progress, gameClock } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
 const Farm2D = dynamic(() => import('../components/Farm2D'), { ssr: false, loading: () => <div className="farm2d loading2d">🌱 Đang dựng nông trại pixel trên mảnh vườn thật của Sếp…</div> });

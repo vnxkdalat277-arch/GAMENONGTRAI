@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc } from '../../../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc, makeOrders, ACHIEVEMENTS, farmStats } from '../../../lib/game';
 
 
 const cellXY = id => { const [x,y]=String(id).split('_').map(Number); return {x:x||0,y:y||0}; };
@@ -214,6 +214,22 @@ export async function POST(req) {
   } else if (type === 'helpNeighbor') {
     if (!(await waterNeighbor(body.targetId))) return err('Chưa tìm thấy vườn hàng xóm ạ.');
     state.stats.helped++; gainXp(state, 3);
+  } else if (type === 'fulfillOrder') {
+    const order = state.orders.find(o => o.id === body.orderId);
+    if (!order) return err('Đơn này không còn ạ.');
+    if ((state.inventory[order.item] || 0) < order.qty) return err('Kho chưa đủ hàng cho đơn này ạ.');
+    state.inventory[order.item] -= order.qty;
+    state.profile.coins += order.reward; gainXp(state, order.xp);
+    state.orders = state.orders.filter(o => o.id !== order.id);
+    state.orders.push(...makeOrders(state.profile.level).slice(0, 1));
+  } else if (type === 'refreshOrders') {
+    state.orders = makeOrders(state.profile.level);
+  } else if (type === 'claimAchievement') {
+    const a = ACHIEVEMENTS.find(x => x.id === body.id);
+    if (!a || state.claimed.includes(a.id)) return err('Thành tựu này chưa nhận được ạ.');
+    const value = a.id.startsWith('harvest') ? state.stats.harvested : a.id === 'residents10' ? farmStats(state).residents : state.profile.level;
+    if (value < a.target) return err('Chưa đạt thành tựu này ạ.');
+    state.claimed.push(a.id); state.profile.coins += a.reward; gainXp(state, 15);
   } else return err('Thao tác chưa hợp lệ ạ.');
 
   await saveState(userId, state);
