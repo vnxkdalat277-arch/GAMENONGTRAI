@@ -1,0 +1,18 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f1e6;color:#26351f}
+header{background:linear-gradient(90deg,#2e6b34,#5d9c4e);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+h1{margin:0;font-size:22px}main{max-width:1180px;margin:0 auto;padding:14px}
+.card{background:#fffdf6;border:1px solid #e3dcc4;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 2px 10px rgba(60,50,20,.06)}
+button{background:#2e7d32;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}
+button.ghost{background:#efe8d2;color:#4a3d22}button.warn{background:#b26a00}button:disabled{opacity:.5}
+input,select{padding:9px 11px;border:1px solid #cfc6a8;border-radius:10px;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#eef5e4;border-radius:12px;padding:10px}.stat b{font-size:20px;display:block}
+#map{position:relative;height:62vh;min-height:380px;border-radius:16px;overflow:hidden;background:#dfe8d2;touch-action:none;cursor:crosshair}
+#map img.tile{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}
+.pin{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#e53935;border:2px solid #fff;z-index:5}
+.cell{position:absolute;border:1px solid rgba(255,255,255,.75);z-index:4;display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer}
+.cell.locked{background:rgba(90,80,50,.45)}.cell.open{background:rgba(139,195,74,.35)}.cell.planted{background:rgba(46,125,50,.55)}
+.bar{height:8px;background:#e6dfc8;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#5d9c4e}
+.note{color:#6b6248;font-size:14px}.err{color:#b3261e;font-weight:700}.ok{color:#2e7d32;font-weight:700}
+.tabs button{background:#efe8d2;color:#4a3d22}.tabs button.on{background:#2e7d32;color:#fff}
+@media(max-width:640px){#map{height:55vh}h1{font-size:19px}}

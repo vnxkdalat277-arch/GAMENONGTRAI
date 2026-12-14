@@ -1,0 +1,107 @@
+import { NextResponse } from 'next/server';
+import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
+import { CROPS, PRODUCTS, ITEMS, defaultState, progress, gainXp } from '../../../lib/game';
+
+const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
+
+export async function POST(req) {
+  const userId = readSession(req);
+  if (!userId) return err('Sếp đăng nhập trước giúp em ạ.', 401);
+  const user = await getUserById(userId);
+  const body = await req.json().catch(() => ({}));
+  const state = (await loadState(userId)) || defaultState();
+  const now = nowSec();
+  const { type } = body;
+
+  if (type === 'setFarm') {
+    const { polygon, center, areaM2, cells } = body;
+    if (!Array.isArray(polygon) || polygon.length < 3 || !Array.isArray(cells) || !cells.length) return err('Vườn chưa hợp lệ ạ.');
+    state.farm = { polygon: polygon.slice(0, 100), center, areaM2: Math.round(areaM2), cells: cells.slice(0, 5000), unlocked: Math.min(50, cells.length) };
+    state.plots = {};
+  } else if (type === 'plant') {
+    const crop = CROPS[body.crop];
+    const ids = (body.cellIds || []).slice(0, 100);
+    if (!crop || !state.farm) return err('Chưa chọn cây hoặc chưa có vườn ạ.');
+    const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
+    const valid = ids.filter(id => unlockedIds.has(id) && !state.plots[id]);
+    const cost = valid.length * crop.seedCost;
+    if (!valid.length) return err('Ô này chưa mở khóa hoặc đã có cây ạ.');
+    if (state.profile.coins < cost) return err('Chưa đủ xu mua hạt giống ạ.');
+    state.profile.coins -= cost;
+    for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostUntil: 0, watered: false };
+  } else if (type === 'care') {
+    const plot = state.plots[body.cellId];
+    if (!plot) return err('Ô này chưa có cây ạ.');
+    if (body.kind === 'water') plot.watered = true;
+    if (body.kind === 'fertilize') {
+      if ((state.inventory.phan_huu_co || 0) < 1) return err('Hết phân hữu cơ rồi ạ.');
+      state.inventory.phan_huu_co--; plot.boostUntil = now + 1800;
+    }
+    gainXp(state, 1);
+  } else if (type === 'harvest') {
+    const ids = (body.cellIds || []).slice(0, 100);
+    let done = 0;
+    for (const id of ids) {
+      const plot = state.plots[id];
+      if (!plot || progress(plot, now) < 1) continue;
+      state.inventory[plot.crop] = (state.inventory[plot.crop] || 0) + 2;
+      gainXp(state, CROPS[plot.crop].xp);
+      delete state.plots[id]; done++;
+    }
+    if (!done) return err('Cây chưa chín ạ.');
+    state.stats.harvested += done;
+    state.inventory.phan_huu_co = (state.inventory.phan_huu_co || 0) + (done >= 5 ? 1 : 0);
+  } else if (type === 'sell') {
+    const item = ITEMS[body.item];
+    const qty = Math.max(1, Math.min(999, Number(body.qty) || 1));
+    if (!item || (state.inventory[body.item] || 0) < qty) return err('Kho chưa đủ món này ạ.');
+    state.inventory[body.item] -= qty;
+    state.profile.coins += item.sell * qty;
+  } else if (type === 'unlock') {
+    if (!state.farm) return err('Chưa có vườn ạ.');
+    const add = 10, cost = 50 + state.farm.unlocked * 2;
+    if (state.farm.unlocked >= state.farm.cells.length) return err('Vườn đã mở hết rồi ạ.');
+    if (state.profile.level < 2) return err('Sếp lên cấp 2 để mở thêm đất nhé ạ.');
+    if (state.profile.coins < cost) return err(`Cần ${cost} xu để mở thêm ${add} ô ạ.`);
+    state.profile.coins -= cost;
+    state.farm.unlocked = Math.min(state.farm.cells.length, state.farm.unlocked + add);
+    gainXp(state, 5);
+  } else if (type === 'build') {
+    const costs = { may_xay: 150, bep: 250, xuong_rang: 400 };
+    if (!(body.building in costs) || state.buildings[body.building]) return err('Công trình chưa hợp lệ ạ.');
+    if (state.profile.coins < costs[body.building]) return err(`Cần ${costs[body.building]} xu ạ.`);
+    state.profile.coins -= costs[body.building];
+    state.buildings[body.building] = true;
+    gainXp(state, 15);
+  } else if (type === 'process') {
+    const product = PRODUCTS[body.product];
+    const needBuilding = { bot_lua: 'may_xay', sot_ca_chua: 'bep', mut_dau: 'bep', ca_phe_rang: 'xuong_rang' }[body.product];
+    if (!product || !state.buildings[needBuilding]) return err('Chưa có công trình chế biến món này ạ.');
+    if ((state.inventory[product.from] || 0) < product.need) return err('Chưa đủ nguyên liệu ạ.');
+    state.inventory[product.from] -= product.need;
+    state.inventory[body.product] = (state.inventory[body.product] || 0) + 1;
+    gainXp(state, product.xp);
+  } else if (type === 'listMarket') {
+    const item = ITEMS[body.item];
+    const qty = Math.max(1, Math.min(999, Number(body.qty) || 1));
+    const price = Math.max(1, Math.min(item ? item.sell * 3 : 9999, Number(body.price) || 0));
+    if (!item || (state.inventory[body.item] || 0) < qty || !price) return err('Chưa đủ hàng hoặc giá chưa hợp lệ ạ.');
+    state.inventory[body.item] -= qty;
+    await saveState(userId, state);
+    await addListing({ id: uid(), seller_id: userId, seller_name: user.username, item_id: body.item, quantity: qty, price, seller_lat: state.farm?.center?.lat ?? null, seller_lng: state.farm?.center?.lng ?? null, created_at: now });
+    return NextResponse.json({ ok: true, state, serverNow: now });
+  } else if (type === 'buyMarket') {
+    const listing = await buyListing(body.listingId, userId);
+    if (!listing) return err('Món này vừa có người mua rồi ạ.', 409);
+    const total = Number(listing.price) * Number(listing.quantity);
+    if (state.profile.coins < total) return err('Chưa đủ xu ạ.');
+    state.profile.coins -= total;
+    state.inventory[listing.item_id] = (state.inventory[listing.item_id] || 0) + Number(listing.quantity);
+  } else if (type === 'helpNeighbor') {
+    if (!(await waterNeighbor(body.targetId))) return err('Chưa tìm thấy vườn hàng xóm ạ.');
+    state.stats.helped++; gainXp(state, 3);
+  } else return err('Thao tác chưa hợp lệ ạ.');
+
+  await saveState(userId, state);
+  return NextResponse.json({ ok: true, state, serverNow: now });
+}
