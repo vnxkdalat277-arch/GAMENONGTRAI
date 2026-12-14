@@ -1,6 +1,6 @@
-# Real-World Farm 3D — Nông trại trên vườn thật
+# Real-World Farm 2D — Nông trại trên vườn thật
 
-Người chơi khoanh đúng mảnh vườn thật của mình trên bản đồ vệ tinh. Hình dáng và vị trí vườn quyết định bố cục nông trại 3D (Three.js): mặt đất là ảnh vệ tinh thật của mảnh vườn, ô đất 2m × 2m theo đúng ranh, nhà/chuồng/công trình, cây trồng lớn dần theo giờ máy chủ, gà bò đi lại trong sân. Ngày đêm theo giờ địa phương tại vườn, thời tiết thật Open-Meteo (mưa/nắng/sương) hiển thị trong cảnh 3D và ảnh hưởng tốc độ cây lớn. Bản đồ tổng vệ tinh hiện ghim tên mọi người chơi tại vườn thật của họ, cập nhật gần thời gian thực mỗi 15 giây; bấm ghim để xem nông trại 3D của họ và ghé tưới giúp. Có kho, chế biến, chợ nông sản, hàng xóm 20km. Không pay-to-win.
+Người chơi khoanh đúng mảnh vườn thật của mình trên bản đồ vệ tinh. Hình dáng và vị trí vườn quyết định bố cục nông trại 2D đẳng cự vẽ bằng Canvas: mặt đất là ảnh vệ tinh thật của mảnh vườn, ô đất 2m × 2m theo đúng ranh, nhà/chuồng/công trình, cây trồng lớn dần theo giờ máy chủ, gà bò đi lại trong sân. Ngày đêm theo giờ địa phương tại vườn, thời tiết thật Open-Meteo (mưa/nắng/sương) hiển thị trong cảnh 2D và ảnh hưởng tốc độ cây lớn. Bản đồ tổng vệ tinh hiện ghim tên mọi người chơi tại vườn thật của họ, cập nhật gần thời gian thực mỗi 15 giây; bấm ghim để xem nông trại 2D của họ và ghé tưới giúp. Có kho, chế biến, chợ nông sản, hàng xóm 20km. Không pay-to-win.
 
 ## Chạy thử cục bộ
 

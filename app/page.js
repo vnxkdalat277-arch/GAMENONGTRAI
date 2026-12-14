@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { CROPS, PRODUCTS, ITEMS, ANIMALS, progress, weatherLabel } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
-const Farm3D = dynamic(() => import('../components/Farm3D'), { ssr: false, loading: () => <div className="farm3d loading3d">🌱 Đang dựng nông trại 3D trên mảnh vườn thật của Sếp…</div> });
+const Farm2D = dynamic(() => import('../components/Farm2D'), { ssr: false, loading: () => <div className="farm2d loading2d">🌱 Đang dựng nông trại 2D trên mảnh vườn thật của Sếp…</div> });
 
 function pointInPolygon(pt, poly) {
   let inside = false;
@@ -60,6 +60,7 @@ export default function Home() {
   const [visit, setVisit] = useState(null);
   const [search, setSearch] = useState('');
   const [lastSync, setLastSync] = useState(null);
+  const [showGuide, setShowGuide] = useState(true);
   const offsetRef = useRef(0);
   const [now, setNow] = useState(Math.floor(Date.now() / 1000));
 
@@ -93,6 +94,7 @@ export default function Home() {
   useEffect(() => {
     if (state?.farm?.center) { setCenter(state.farm.center); setWorldCenter(state.farm.center); }
   }, [state?.farm?.center?.lat]); // eslint-disable-line
+  useEffect(() => { try { if (localStorage.getItem('rwf-guide-done')) setShowGuide(false); } catch {} }, []);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 4500); return () => clearTimeout(t); }, [msg]);
 
   async function act(body, okMsg = 'Xong rồi ạ Sếp.') {
@@ -114,7 +116,7 @@ export default function Home() {
     if (points.length < 3) { setMsg('Sếp chấm ít nhất 3 góc vườn giúp em ạ.'); return; }
     const built = buildCells(points);
     if (!built.cells.length) { setMsg('Vườn nhỏ quá, chưa chia được ô 2m ạ. Sếp khoanh rộng hơn giúp em.'); return; }
-    const ok = await act({ type: 'setFarm', polygon: points, ...built }, `Đã chốt vườn thật ${Math.round(built.areaM2).toLocaleString('vi-VN')} m², chia ${built.cells.length} ô đất 3D ạ.`);
+    const ok = await act({ type: 'setFarm', polygon: points, ...built }, `Đã chốt vườn thật ${Math.round(built.areaM2).toLocaleString('vi-VN')} m², chia ${built.cells.length} ô đất ạ.`);
     if (ok) { setPoints([]); setTab('farm'); }
   }
   async function cellClick(cell, index) {
@@ -143,9 +145,9 @@ export default function Home() {
   if (!user || !state) return (
     <div className="auth-wrap">
       <div className="auth-hero">
-        <h1>🌾 Real-World Farm 3D</h1>
-        <p>Nông trại 3D dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, hình dáng vườn quyết định bố cục 3D, ngày đêm và thời tiết theo vị trí thật, mọi người chơi cùng hiện trên bản đồ tổng.</p>
-        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại 3D</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌧️ Thời tiết thật</span></div>
+        <h1>🌾 Real-World Farm 2D</h1>
+        <p>Nông trại 2D dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, hình dáng vườn quyết định bố cục 2D, ngày đêm và thời tiết theo vị trí thật, mọi người chơi cùng hiện trên bản đồ tổng.</p>
+        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại 2D</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌧️ Thời tiết thật</span></div>
       </div>
       <div className="card auth-card">
         <h2>{auth.mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h2>
@@ -175,7 +177,7 @@ export default function Home() {
   return (
     <div className="game-shell">
       <header className="hud">
-        <div className="hud-brand">🌾 <b>Real-World Farm 3D</b></div>
+        <div className="hud-brand">🌾 <b>Real-World Farm 2D</b></div>
         <div className="hud-res">
           <span className="res">👨‍🌾 {user.username}</span>
           <span className="res level">⭐ Cấp {state.profile.level}
@@ -195,7 +197,7 @@ export default function Home() {
         {tab === 'farm' && <>
           {!farm && <div className="card">
             <h2>🛰️ Khoanh mảnh vườn thật của Sếp</h2>
-            <p className="note">Chạm lên bản đồ vệ tinh để chấm từng góc vườn thật, ít nhất 3 điểm. Hình dáng và vị trí này sẽ thành nông trại 3D của Sếp, đồng thời hiện ghim tên Sếp trên bản đồ tổng cho mọi người chơi thấy ạ.</p>
+            <p className="note">Chạm lên bản đồ vệ tinh để chấm từng góc vườn thật, ít nhất 3 điểm. Hình dáng và vị trí này sẽ thành nông trại 2D của Sếp, đồng thời hiện ghim tên Sếp trên bản đồ tổng cho mọi người chơi thấy ạ.</p>
             <div className="row">
               <input style={{ flex: 1, minWidth: 200 }} placeholder="Tìm địa điểm, ví dụ: Cầu Đất, Đà Lạt" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && searchPlace()} />
               <button onClick={searchPlace}>Tìm</button>
@@ -204,7 +206,7 @@ export default function Home() {
             <SatelliteMap center={center} setCenter={setCenter} zoom={zoom} setZoom={setZoom}
               drawPoints={points} onMapClick={(lat, lng) => setPoints(p => [...p, { lat, lng }])} />
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="big" onClick={finishFarm}>🏡 Chốt vườn & dựng nông trại 3D ({points.length} điểm)</button>
+              <button className="big" onClick={finishFarm}>🏡 Chốt vườn & dựng nông trại 2D ({points.length} điểm)</button>
               <button className="ghost" onClick={() => setPoints(p => p.slice(0, -1))}>Hoàn tác điểm</button>
               <button className="warn" onClick={() => setPoints([])}>Làm lại</button>
             </div>
@@ -212,13 +214,20 @@ export default function Home() {
 
           {farm && <>
             <div className="farm-stage">
-              <Farm3D farm={farm} plots={state.plots} buildings={state.buildings} animals={state.animals}
+              <Farm2D farm={farm} plots={state.plots} buildings={state.buildings} animals={state.animals}
                 weather={weather} now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username} />
               <div className="stage-badge">
                 🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
                 {readyIds.length > 0 && <> · ✨ {readyIds.length} ô chín</>}
               </div>
-              <div className="stage-hint">Kéo để xoay cảnh · lăn chuột để phóng · bấm ô đất để gieo / chăm / thu hoạch</div>
+              {showGuide && !visit && <div className="guide-card">
+                <b>🌱 Cách chơi nhanh</b>
+                <span>1. Chọn hạt giống ở thanh dưới</span>
+                <span>2. Bấm ô đất nâu để gieo, ô chín phát sáng vàng thì bấm để thu hoạch</span>
+                <span>3. Kéo cảnh, phóng to thu nhỏ; cây lớn theo giờ và thời tiết thật tại vườn</span>
+                <button className="small" onClick={() => { setShowGuide(false); try { localStorage.setItem('rwf-guide-done', '1'); } catch {} }}>Đã hiểu ạ</button>
+              </div>}
+              <div className="stage-hint">Kéo để di chuyển cảnh · lăn chuột hoặc chụm hai ngón để phóng · bấm ô đất để gieo / chăm / thu hoạch</div>
             </div>
 
             <div className="toolbar card">
@@ -257,7 +266,7 @@ export default function Home() {
 
         {tab === 'world' && <div className="card">
           <h2>🗺️ Bản đồ tổng — mọi người chơi trên vườn thật</h2>
-          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật gần thời gian thực mỗi 15 giây. Bấm ghim để xem nông trại 3D của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
+          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật gần thời gian thực mỗi 15 giây. Bấm ghim để xem nông trại 2D của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
           <div className="row">
             <button className="ghost" onClick={() => { if (farm) { setWorldCenter(farm.center); setWorldZoom(14); } }}>🏡 Về vườn của Sếp</button>
             <button className="ghost" onClick={() => { setWorldCenter({ lat: 15.9, lng: 107.8 }); setWorldZoom(6); }}>🇻🇳 Xem cả Việt Nam</button>
@@ -272,7 +281,7 @@ export default function Home() {
               <div className="note">Vườn thật {Number(selectedPlayer.areaM2 || 0).toLocaleString('vi-VN')} m² · {selectedPlayer.cells} ô đất · đang trồng {selectedPlayer.planted} ô · 🐔 {selectedPlayer.animals?.ga || 0} · 🐄 {selectedPlayer.animals?.bo || 0}</div>
             </div>
             <div className="row">
-              <button onClick={() => openVisit(selectedPlayer)}>🏡 Xem nông trại 3D</button>
+              <button onClick={() => openVisit(selectedPlayer)}>🏡 Xem nông trại 2D</button>
               {!selectedPlayer.mine && <button className="ghost" onClick={() => act({ type: 'helpNeighbor', targetId: selectedPlayer.userId }, `Đã ghé tưới giúp vườn ${selectedPlayer.username} ạ.`)}>💧 Ghé tưới giúp</button>}
             </div>
           </div>}
@@ -322,7 +331,7 @@ export default function Home() {
           {social.neighbors.map(n => <div key={n.userId} className="row spread">
             <span>👨‍🌾 {n.username} · Cấp {n.level}{n.distanceKm != null ? ` · cách ${n.distanceKm} km` : ''} · {Object.keys(n.plots).length} ô đang trồng</span>
             <span className="row">
-              <button className="ghost" onClick={() => { setTab('world'); openVisit(players.find(p => p.userId === n.userId) || n); }}>Xem vườn 3D</button>
+              <button className="ghost" onClick={() => { setTab('world'); openVisit(players.find(p => p.userId === n.userId) || n); }}>Xem vườn 2D</button>
               <button onClick={() => act({ type: 'helpNeighbor', targetId: n.userId })}>💧 Ghé tưới giúp</button>
             </span></div>)}
           <h2>🛒 Chợ nông sản</h2>
@@ -341,8 +350,8 @@ export default function Home() {
             <h2>🏡 Nông trại của {visit.username} · Cấp {visit.level}</h2>
             <button className="ghost" onClick={() => setVisit(null)}>✕ Đóng</button>
           </div>
-          <p className="note">Vườn thật {Number(visit.farm.areaM2 || 0).toLocaleString('vi-VN')} m² tại vị trí của họ, cây đang lớn theo thời gian thật. Kéo để xoay cảnh ạ.</p>
-          <Farm3D farm={visit.farm} plots={visit.plots} buildings={visit.buildings} animals={visit.animals}
+          <p className="note">Vườn thật {Number(visit.farm.areaM2 || 0).toLocaleString('vi-VN')} m² tại vị trí của họ, cây đang lớn theo thời gian thật. Kéo để di chuyển cảnh, lăn chuột để phóng ạ.</p>
+          <Farm2D farm={visit.farm} plots={visit.plots} buildings={visit.buildings} animals={visit.animals}
             weather={visit.weather} now={now} readOnly ownerName={visit.username} />
           {visit.userId !== user.id && <div className="row" style={{ marginTop: 10 }}>
             <button onClick={() => act({ type: 'helpNeighbor', targetId: visit.userId }, `Đã ghé tưới giúp vườn ${visit.username} ạ.`)}>💧 Ghé tưới giúp vườn này</button>
@@ -351,7 +360,7 @@ export default function Home() {
       </div>}
 
       <nav className="bottom-nav">
-        {[['farm', '🏡', 'Nông trại 3D'], ['world', '🗺️', `Bản đồ tổng${players.length ? ` (${players.length})` : ''}`], ['inventory', '🎒', 'Kho & nuôi'], ['social', '🛒', 'Chợ & hàng xóm']].map(([k, icon, label]) =>
+        {[['farm', '🏡', 'Nông trại 2D'], ['world', '🗺️', `Bản đồ tổng${players.length ? ` (${players.length})` : ''}`], ['inventory', '🎒', 'Kho & nuôi'], ['social', '🛒', 'Chợ & hàng xóm']].map(([k, icon, label]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{icon}</span>{label}</button>)}
       </nav>
     </div>

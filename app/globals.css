@@ -34,10 +34,17 @@ h2{margin:14px 0 8px}
 .toast{position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:60;background:#26351f;color:#fff;padding:11px 18px;border-radius:99px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 .game-main{max-width:1220px;margin:0 auto;padding:12px 14px}
 
-/* Sân nông trại 3D */
+/* Sân nông trại 2D đẳng cự */
 .farm-stage{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 10px 34px rgba(40,70,35,.28);border:3px solid rgba(255,255,255,.7)}
-.farm3d{width:100%;height:min(68vh,640px);min-height:420px;display:block;touch-action:none}
-.farm3d canvas{display:block}
+.farm2d{position:relative;width:100%;height:min(68vh,640px);min-height:420px;display:block;overflow:hidden;background:#9fd3e8}
+.farm2d canvas{display:block;touch-action:none;cursor:grab}
+.farm2d canvas:active{cursor:grabbing}
+.farm2d-controls{position:absolute;right:12px;top:52px;display:grid;gap:6px;z-index:5}
+.farm2d-controls button{width:42px;height:42px;border-radius:13px;background:rgba(255,253,246,.95);color:#33451f;font-size:20px;box-shadow:0 3px 10px rgba(0,0,0,.3);padding:0}
+.loading2d{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#9fd3e8,#cfe6b8);font-weight:800;font-size:18px;color:#2e5b34}
+.guide-card{position:absolute;left:12px;bottom:12px;z-index:6;display:grid;gap:4px;max-width:min(340px,86vw);background:rgba(255,253,246,.96);border:2px solid #cfe0b8;border-radius:16px;padding:12px 14px;box-shadow:0 8px 26px rgba(40,70,35,.3);font-size:14px;line-height:1.45}
+.guide-card b{font-size:16px;color:#2e5b34}
+.guide-card button{justify-self:start;margin-top:4px}
 .loading3d{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#9fd3e8,#cfe6b8);font-weight:800;font-size:18px;color:#2e5b34}
 .stage-badge{position:absolute;top:12px;left:12px;background:rgba(30,50,28,.78);color:#fff;padding:8px 13px;border-radius:99px;font-weight:700;font-size:14px;pointer-events:none}
 .stage-hint{position:absolute;bottom:10px;right:12px;background:rgba(30,50,28,.62);color:#fff;padding:6px 11px;border-radius:99px;font-size:12.5px;pointer-events:none}
@@ -70,7 +77,7 @@ h2{margin:14px 0 8px}
 /* Ghé thăm vườn */
 .visit-overlay{position:fixed;inset:0;z-index:70;background:rgba(22,36,22,.62);display:flex;align-items:center;justify-content:center;padding:14px}
 .visit-panel{background:#fffdf6;border-radius:20px;padding:16px;width:min(1080px,100%);max-height:94vh;overflow:auto;box-shadow:0 18px 60px rgba(0,0,0,.4)}
-.visit-panel .farm3d{height:min(58vh,540px);border-radius:16px;overflow:hidden}
+.visit-panel .farm2d{height:min(58vh,540px);border-radius:16px;overflow:hidden}
 .visit-panel h2{margin:0}
 
 /* Thanh điều hướng dưới kiểu game */
@@ -79,7 +86,7 @@ h2{margin:14px 0 8px}
 .bottom-nav button span{font-size:22px;line-height:1.15}
 .bottom-nav button.on{background:#2e7d32;color:#fff}
 @media(max-width:640px){
-  .farm3d{height:56vh;min-height:360px}
+  .farm2d{height:56vh;min-height:360px}
   #map{height:52vh}
   .hud-brand{font-size:16px}
   .res{font-size:12.5px;padding:5px 9px}
