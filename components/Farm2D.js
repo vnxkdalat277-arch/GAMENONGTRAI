@@ -667,9 +667,9 @@ export default function Farm2D({ farm, plots, buildings, animals, weather, now, 
         }
       }
 
-      const pond = { x: focus.x + viewSpan * 0.24, y: focus.y - viewSpan * 0.15 };
+      const pond = { x: focus.x + viewSpan * 0.2, y: focus.y - viewSpan * 0.07 };
       const [px, py] = toScreen(pond.x, pond.y);
-      const pondR = s * viewSpan * 0.085;
+      const pondR = s * viewSpan * 0.068;
       ellipse(px, py, pondR * 1.5, pondR * 0.78, mix('#1d4e5e', '#5ec8d8', 0.35 + dayness * 0.65));
       ellipse(px - pondR * 0.35, py - pondR * 0.22, pondR * 0.75, pondR * 0.3, 'rgba(255,255,255,.35)');
       for (let i = 0; i < 3; i++) {
