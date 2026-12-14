@@ -60,6 +60,7 @@ export default function Home() {
   const [selectedCell, setSelectedCell] = useState(null);
   const [bulkSelect, setBulkSelect] = useState(false);
   const [bulkCells, setBulkCells] = useState([]);
+  const [moveFrom, setMoveFrom] = useState(null);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [visit, setVisit] = useState(null);
   const [search, setSearch] = useState('');
@@ -125,6 +126,15 @@ export default function Home() {
     setSelectedCell(cell.id);
     if (!state.farm || index >= state.farm.unlocked) { setMsg('Ô này chưa mở khóa ạ Sếp. Lên cấp 2 rồi mở thêm đất nhé ạ.'); return; }
     const structure = state.structures?.[cell.id];
+    if (mode === 'build' && buildTool === 'move') {
+      if (!moveFrom) {
+        if (!structure) { setMsg('Sếp chạm vào công trình muốn di chuyển trước ạ.'); return; }
+        setMoveFrom(cell.id); setMsg(`Đã chọn ${STRUCTURES[structure].name}, Sếp chạm ô đích để chuyển tới ạ.`); return;
+      }
+      const ok = await act({ type: 'moveStructure', cellId: moveFrom, toCellId: cell.id }, 'Đã di chuyển công trình ạ.');
+      if (ok) setMoveFrom(null);
+      return;
+    }
     if (mode === 'build' && bulkSelect) {
       setBulkCells(prev => prev.includes(cell.id) ? prev.filter(id => id !== cell.id) : [...prev, cell.id]);
       return;
@@ -284,12 +294,15 @@ export default function Home() {
                       <button key={k} className={`seed build ${buildTool === k ? 'on' : ''} ${locked || !afford ? 'dim' : ''}`}
                         title={v.desc} onClick={() => setBuildTool(k)}>
                         <span className="seed-icon">{v.icon}</span>{v.name}
-                        <small>{v.zone} · {v.cost} xu{locked ? ` · cần cấp ${v.level}` : ''}{stats.counts[k] ? ` · đã có ${stats.counts[k]}` : ''}</small>
+                        <small>{v.zone} · {v.size || 1} ô · {v.cost} xu{locked ? ` · cần cấp ${v.level}` : ''}</small>
                       </button>
                     );
                   })}
                   <button className={`seed build demolish ${buildTool === 'demolish' ? 'on' : ''}`} onClick={() => setBuildTool('demolish')}>
                     <span className="seed-icon">🧨</span>Phá dỡ<small>hoàn 30% vật liệu</small>
+                  </button>
+                  <button className={`seed build ${buildTool === 'move' ? 'on' : ''}`} onClick={() => { setBuildTool('move'); setMoveFrom(null); }}>
+                    <span className="seed-icon">🚚</span>Di chuyển công trình<small>chạm công trình rồi chạm ô đích</small>
                   </button>
                 </div>
               </>}
