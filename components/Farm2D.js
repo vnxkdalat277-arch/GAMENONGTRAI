@@ -110,7 +110,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { plots, structures: structures || {}, buildings, animals, now, selectedId, selectedCells = [], onCell, readOnly, farm, buildTool };
+  propsRef.current = { plots, structures: structures || {}, buildings, animals, now, selectedId, selectedCells, onCell, readOnly, farm, buildTool };
   const camRef = useRef({ scale: 24, ox: 0, oy: 0, fitted: false });
   const fxRef = useRef([]);
   const actorsRef = useRef(null);
