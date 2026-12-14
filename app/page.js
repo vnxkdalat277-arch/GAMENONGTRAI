@@ -38,7 +38,7 @@ const distKm = (a, b) => {
   const h = Math.sin((b.lat - a.lat) * p / 2) ** 2 + Math.cos(a.lat * p) * Math.cos(b.lat * p) * Math.sin((b.lng - a.lng) * p / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 10) / 10;
 };
-const fmtTime = sec => sec >= 3600 ? `${Math.floor(sec / 3600)} giờ ${Math.floor(sec % 3600 / 60)} phút` : sec >= 60 ? `${Math.ceil(sec / 60)} phút` : `${Math.max(0, sec)} giây`;
+const fmtTime = sec => sec >= 3600 ? `${Math.floor(sec / 3600)} giờ ${Math.floor(sec % 3600 / 60)} phút` : sec >= 120 ? `${Math.ceil(sec / 60)} phút` : `${Math.max(0, sec)} giây`;
 
 export default function Home() {
   const [user, setUser] = useState(null);

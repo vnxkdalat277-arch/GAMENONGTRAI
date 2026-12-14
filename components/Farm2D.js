@@ -80,7 +80,7 @@ export default function Farm2D({ farm, plots, buildings, animals, now, selectedI
     };
     const xs = cells.map(c => c.x), ys = cells.map(c => c.y);
     const span = Math.max(24, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    const viewSpan = clamp(span * 0.6, 32, 92);
+    const viewSpan = clamp(span * 0.6, 32, 58); // vườn rất rộng vẫn giữ nhà/ao/ruộng trong một khung chơi
     return { cells, poly, focus, span, viewSpan, bounds: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) } };
   }, [farm]);
 
