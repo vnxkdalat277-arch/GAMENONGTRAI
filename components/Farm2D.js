@@ -106,11 +106,11 @@ const SPRITES = {
   },
 };
 
-export default function Farm2D({ farm, plots, structures, buildings, animals, now, selectedId, onCell, readOnly, ownerName, buildTool }) {
+export default function Farm2D({ farm, plots, structures, buildings, animals, now, selectedId, selectedCells = [], onCell, readOnly, ownerName, buildTool }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { plots, structures: structures || {}, buildings, animals, now, selectedId, onCell, readOnly, farm, buildTool };
+  propsRef.current = { plots, structures: structures || {}, buildings, animals, now, selectedId, selectedCells = [], onCell, readOnly, farm, buildTool };
   const camRef = useRef({ scale: 24, ox: 0, oy: 0, fitted: false });
   const fxRef = useRef([]);
   const actorsRef = useRef(null);
@@ -752,6 +752,13 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
 
       // Ô đang chọn + bóng ma xây dựng (xanh = đặt được, đỏ = chưa được).
       const hw = s * ISO_X * 1.92, hh = s * 0.96;
+      for (const id of (p.selectedCells || [])) {
+        if (!cellById.has(id)) continue;
+        const c = cellById.get(id); const [cx, cy] = toScreen(c.x, c.y);
+        diamond(cx, cy, hw, hh, 'rgba(255,183,77,.75)', '#ff8c1a', 3);
+        ctx.fillStyle = '#7a3b00'; ctx.font = `900 ${Math.max(13, s * .55)}px ui-monospace, monospace`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✓', cx, cy);
+      }
       if (p.selectedId && cellById.has(p.selectedId)) {
         const c = cellById.get(p.selectedId); const [cx, cy] = toScreen(c.x, c.y);
         diamond(cx, cy, hw, hh, 'rgba(255,217,77,.28)', '#ffd94d', 3);

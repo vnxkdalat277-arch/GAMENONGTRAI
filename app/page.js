@@ -247,7 +247,7 @@ export default function Home() {
           {farm && <>
             <div className="farm-stage">
               <Farm2D farm={farm} plots={state.plots} structures={state.structures} buildings={state.buildings} animals={state.animals}
-                now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username}
+                now={now} selectedId={selectedCell} selectedCells={bulkCells} onCell={cellClick} ownerName={user.username}
                 buildTool={mode === 'build' ? buildTool : null} />
               <div className="stage-badge">
                 🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
