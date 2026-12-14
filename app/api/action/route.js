@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, defaultState, ensureState, progress, gainXp } from '../../../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp } from '../../../lib/game';
 
 const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
 
@@ -18,9 +18,11 @@ export async function POST(req) {
     if (!Array.isArray(polygon) || polygon.length < 3 || !Array.isArray(cells) || !cells.length) return err('Vườn chưa hợp lệ ạ.');
     state.farm = { polygon: polygon.slice(0, 100), center, areaM2: Math.round(areaM2), cells: cells.slice(0, 5000), unlocked: Math.min(50, cells.length) };
     state.plots = {};
+    state.structures = {};
   } else if (type === 'clearFarm') {
     state.farm = null;
     state.plots = {};
+    state.structures = {};
   } else if (type === 'buyAnimal') {
     const a = ANIMALS[body.animal];
     if (!a) return err('Vật nuôi chưa hợp lệ ạ.');
@@ -43,9 +45,9 @@ export async function POST(req) {
     const ids = (body.cellIds || []).slice(0, 100);
     if (!crop || !state.farm) return err('Chưa chọn cây hoặc chưa có vườn ạ.');
     const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
-    const valid = ids.filter(id => unlockedIds.has(id) && !state.plots[id]);
+    const valid = ids.filter(id => unlockedIds.has(id) && !state.plots[id] && (!state.structures[id] || state.structures[id] === 'field'));
     const cost = valid.length * crop.seedCost;
-    if (!valid.length) return err('Ô này chưa mở khóa hoặc đã có cây ạ.');
+    if (!valid.length) return err('Ô này chưa mở khóa, đã có cây hoặc đang có công trình ạ.');
     if (state.profile.coins < cost) return err('Chưa đủ xu mua hạt giống ạ.');
     state.profile.coins -= cost;
     for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostFrom: 0, boostUntil: 0, watered: false };
@@ -64,7 +66,7 @@ export async function POST(req) {
     for (const id of ids) {
       const plot = state.plots[id];
       if (!plot || progress(plot, now) < 1) continue;
-      state.inventory[plot.crop] = (state.inventory[plot.crop] || 0) + 2;
+      state.inventory[plot.crop] = (state.inventory[plot.crop] || 0) + (state.structures[id] === 'field' ? 3 : 2);
       gainXp(state, CROPS[plot.crop].xp);
       delete state.plots[id]; done++;
     }
@@ -77,6 +79,28 @@ export async function POST(req) {
     if (!item || (state.inventory[body.item] || 0) < qty) return err('Kho chưa đủ món này ạ.');
     state.inventory[body.item] -= qty;
     state.profile.coins += item.sell * qty;
+  } else if (type === 'placeStructure') {
+    // Xây dựng / phân vùng: máy chủ kiểm tra ô, cấp, xu, cây đang trồng.
+    const def = STRUCTURES[body.structure];
+    if (!def || !state.farm) return err('Công trình chưa hợp lệ hoặc chưa có vườn ạ.');
+    const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
+    if (!unlockedIds.has(body.cellId)) return err('Ô này chưa mở khóa ạ Sếp. Mở thêm đất rồi xây nhé ạ.');
+    if (state.structures[body.cellId]) return err('Ô này đã có công trình rồi ạ. Sếp phá dỡ trước nhé ạ.');
+    if (state.plots[body.cellId]) return err('Ô này đang có cây trồng ạ. Thu hoạch xong rồi xây nhé ạ.');
+    if (state.profile.level < def.level) return err(`${def.name} cần cấp ${def.level} ạ Sếp.`);
+    if (state.profile.coins < def.cost) return err(`Cần ${def.cost} xu để xây ${def.name.toLowerCase()} ạ.`);
+    state.profile.coins -= def.cost;
+    state.structures[body.cellId] = body.structure;
+    // Xưởng chế biến đặt trên bản đồ cũng mở khóa chế biến tương ứng.
+    if (body.structure in state.buildings) state.buildings[body.structure] = true;
+    gainXp(state, def.xp);
+  } else if (type === 'removeStructure') {
+    const cur = state.structures[body.cellId];
+    if (!cur) return err('Ô này chưa có công trình để phá dỡ ạ.');
+    if (state.plots[body.cellId]) return err('Ô khu ruộng đang có cây ạ. Thu hoạch xong rồi phá dỡ nhé ạ.');
+    delete state.structures[body.cellId];
+    state.profile.coins += Math.floor((STRUCTURES[cur]?.cost || 0) * 0.3); // hoàn 30% vật liệu
+    if (cur in state.buildings && !Object.values(state.structures).includes(cur)) state.buildings[cur] = false;
   } else if (type === 'unlock') {
     if (!state.farm) return err('Chưa có vườn ạ.');
     const add = 10, cost = 50 + state.farm.unlocked * 2;

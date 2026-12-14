@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, progress, gameClock } from '../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, farmStats, progress, gameClock } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
-const Farm2D = dynamic(() => import('../components/Farm2D'), { ssr: false, loading: () => <div className="farm2d loading2d">🌱 Đang dựng nông trại 2D trên mảnh vườn thật của Sếp…</div> });
+const Farm2D = dynamic(() => import('../components/Farm2D'), { ssr: false, loading: () => <div className="farm2d loading2d">🌱 Đang dựng nông trại pixel trên mảnh vườn thật của Sếp…</div> });
 
 function pointInPolygon(pt, poly) {
   let inside = false;
@@ -53,6 +53,8 @@ export default function Home() {
   const [points, setPoints] = useState([]);
   const [crop, setCrop] = useState('rau');
   const [tool, setTool] = useState('plant');
+  const [mode, setMode] = useState('farm'); // 'farm' trồng trọt | 'build' xây dựng/phân vùng
+  const [buildTool, setBuildTool] = useState('field');
   const [tab, setTab] = useState('farm');
   const [social, setSocial] = useState({ neighbors: [], market: [], players: [] });
   const [selectedCell, setSelectedCell] = useState(null);
@@ -122,7 +124,22 @@ export default function Home() {
   async function cellClick(cell, index) {
     setSelectedCell(cell.id);
     if (!state.farm || index >= state.farm.unlocked) { setMsg('Ô này chưa mở khóa ạ Sếp. Lên cấp 2 rồi mở thêm đất nhé ạ.'); return; }
+    const structure = state.structures?.[cell.id];
+    if (mode === 'build') {
+      if (buildTool === 'demolish') {
+        if (!structure) { setMsg('Ô này chưa có công trình để phá dỡ ạ.'); return; }
+        await act({ type: 'removeStructure', cellId: cell.id }, `Đã phá dỡ ${STRUCTURES[structure].name.toLowerCase()}, hoàn 30% vật liệu ạ.`);
+      } else if (structure) setMsg(`Ô này đang là ${STRUCTURES[structure].icon} ${STRUCTURES[structure].name} ạ. Sếp chọn phá dỡ nếu muốn xây lại nhé ạ.`);
+      else if (state.plots[cell.id]) setMsg('Ô này đang có cây trồng ạ. Thu hoạch xong rồi xây nhé ạ.');
+      else await act({ type: 'placeStructure', structure: buildTool, cellId: cell.id },
+        `Đã xây ${STRUCTURES[buildTool].icon} ${STRUCTURES[buildTool].name} ạ. Nông trại của Sếp ngày càng ra dáng thị trấn nhỏ rồi ạ.`);
+      return;
+    }
     const plot = state.plots[cell.id];
+    if (structure && structure !== 'field' && !plot) {
+      setMsg(`Ô này là ${STRUCTURES[structure].icon} ${STRUCTURES[structure].name} ạ. Sếp sang chế độ Xây dựng để phá dỡ hoặc xây thêm nhé ạ.`);
+      return;
+    }
     if (plot && progress(plot, now) >= 1) await act({ type: 'harvest', cellIds: [cell.id] }, `Thu hoạch ${CROPS[plot.crop].name} xong ạ.`);
     else if (!plot) await act({ type: 'plant', crop, cellIds: [cell.id] }, `Đã gieo ${CROPS[crop].name} ạ.`);
     else if (tool === 'water') await act({ type: 'care', kind: 'water', cellId: cell.id }, 'Đã tưới, cây lớn nhanh thêm ạ.');
@@ -145,9 +162,9 @@ export default function Home() {
   if (!user || !state) return (
     <div className="auth-wrap">
       <div className="auth-hero">
-        <h1>🌾 Real-World Farm 2D</h1>
-        <p>Nông trại 2D dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, hình dáng vườn quyết định bố cục 2D, nhịp ngày game riêng sáng đẹp, mọi người chơi cùng hiện trên bản đồ tổng.</p>
-        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại 2D</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌞 Ngày game 6 phút</span></div>
+        <h1>🌾 Real-World Farm Pixel</h1>
+        <p>Nông trại pixel dễ thương dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, quy hoạch ruộng, đường, nhà, chuồng, xưởng như một thị trấn nhỏ, nhịp ngày game riêng sáng đẹp, mọi người chơi cùng hiện trên bản đồ tổng.</p>
+        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại pixel</span><span>🏗️ Xây dựng & phân vùng</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌞 Ngày game 6 phút</span></div>
       </div>
       <div className="card auth-card">
         <h2>{auth.mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h2>
@@ -167,7 +184,8 @@ export default function Home() {
   const farm = state.farm;
   const clock = gameClock(now); // nhịp game riêng, không phải giờ thật tại vườn
   const readyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => state.plots[c.id] && progress(state.plots[c.id], now) >= 1).map(c => c.id) : [];
-  const emptyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => !state.plots[c.id]).map(c => c.id) : [];
+  const emptyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => !state.plots[c.id] && (!state.structures?.[c.id] || state.structures[c.id] === 'field')).map(c => c.id) : [];
+  const stats = farmStats(state);
   const xpBase = 50 * (state.profile.level - 1) ** 2, xpNext = 50 * state.profile.level ** 2;
   const players = (social.players || []).map(p => ({ ...p, mine: p.userId === user.id }));
   const selPlot = selectedCell ? state.plots[selectedCell] : null;
@@ -175,7 +193,7 @@ export default function Home() {
   return (
     <div className="game-shell">
       <header className="hud">
-        <div className="hud-brand">🌾 <b>Real-World Farm 2D</b></div>
+        <div className="hud-brand">🌾 <b>Real-World Farm Pixel</b></div>
         <div className="hud-res">
           <span className="res">👨‍🌾 {user.username}</span>
           <span className="res level">⭐ Cấp {state.profile.level}
@@ -183,6 +201,8 @@ export default function Home() {
             {state.profile.xp} XP</span>
           <span className="res coins">🪙 {state.profile.coins.toLocaleString('vi-VN')} xu</span>
           <span className="res">♻️ {state.inventory.phan_huu_co || 0} phân</span>
+          {farm && <span className="res">👥 {stats.residents} cư dân</span>}
+          {farm && <span className="res">😊 Hạnh phúc {stats.happiness}%</span>}
           {farm && <span className="res weather">{clock.icon} {clock.label} · 1 ngày game = 6 phút</span>}
           <span className="res sync">● {lastSync ? `đồng bộ ${Math.max(0, Math.floor(Date.now() / 1000) - lastSync)} giây trước` : 'đang đồng bộ'}</span>
           <button className="ghost small" onClick={async () => { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'logout' }) }); setUser(null); setState(null); }}>Đăng xuất</button>
@@ -212,24 +232,58 @@ export default function Home() {
 
           {farm && <>
             <div className="farm-stage">
-              <Farm2D farm={farm} plots={state.plots} buildings={state.buildings} animals={state.animals}
-                now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username} />
+              <Farm2D farm={farm} plots={state.plots} structures={state.structures} buildings={state.buildings} animals={state.animals}
+                now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username}
+                buildTool={mode === 'build' ? buildTool : null} />
               <div className="stage-badge">
                 🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
                 {readyIds.length > 0 && <> · ✨ {readyIds.length} ô chín</>}
               </div>
               {showGuide && !visit && <div className="guide-card">
                 <b>🌱 Cách chơi nhanh</b>
-                <span>1. Chọn hạt giống ở thanh dưới</span>
-                <span>2. Bấm ô đất nâu để gieo, ô chín phát sáng vàng thì bấm để thu hoạch</span>
+                <span>1. Chọn hạt giống ở thanh dưới, hoặc bấm 🏗️ Xây dựng để quy hoạch ruộng, đường, nhà, chuồng như thị trấn nhỏ</span>
+                <span>2. Bấm ô đất để gieo, ô chín lấp lánh vàng thì bấm để thu hoạch; khu ruộng quy hoạch thu hoạch thêm 1 sản phẩm</span>
                 <span>3. Kéo cảnh, phóng to thu nhỏ; cây lớn theo nhịp ngày game riêng (1 ngày game = 6 phút), không theo giờ thật</span>
                 <button className="small" onClick={() => { setShowGuide(false); try { localStorage.setItem('rwf-guide-done', '1'); } catch {} }}>Đã hiểu ạ</button>
               </div>}
-              <div className="stage-hint">Kéo để di chuyển cảnh · lăn chuột hoặc chụm hai ngón để phóng · bấm ô đất để gieo / chăm / thu hoạch</div>
+              <div className="stage-hint">Kéo để di chuyển cảnh · lăn chuột hoặc chụm hai ngón để phóng · bấm ô đất để gieo / chăm / thu hoạch / xây dựng</div>
             </div>
 
             <div className="toolbar card">
-              <div className="seed-row">
+              <div className="mode-tabs">
+                <button className={mode === 'farm' ? 'on' : ''} onClick={() => setMode('farm')}>🌱 Trồng trọt & chăn nuôi</button>
+                <button className={mode === 'build' ? 'on' : ''} onClick={() => setMode('build')}>🏗️ Xây dựng & phân vùng</button>
+              </div>
+              {mode === 'build' && <>
+                <div className="town-stats">
+                  <span>👥 <b>{stats.residents}</b> cư dân</span>
+                  <span>🏠 <b>{stats.buildings}</b> công trình</span>
+                  <span>🗺️ <b>{stats.total}</b> ô đã quy hoạch</span>
+                  <span>✨ Thu hút <b>{stats.appeal}</b></span>
+                  <span>😊 Hạnh phúc <b>{stats.happiness}%</b></span>
+                  <span>🌱 Đang trồng <b>{stats.planted}</b> ô</span>
+                  <span>🐔🐄 <b>{stats.animals}</b> vật nuôi</span>
+                  <span>📐 Đất mở <b>{farm.unlocked}/{farm.cells.length}</b> ô</span>
+                </div>
+                <p className="note">Chọn một vùng/công trình rồi bấm lên ô đất đã mở khóa để xây ạ. Đường, cây xanh và hoa làm cư dân hạnh phúc hơn; nhà thêm cư dân; khu ruộng thu hoạch thêm 1 sản phẩm. Phá dỡ hoàn 30% vật liệu ạ.</p>
+                <div className="seed-row build-row">
+                  {Object.entries(STRUCTURES).map(([k, v]) => {
+                    const locked = state.profile.level < v.level;
+                    const afford = state.profile.coins >= v.cost;
+                    return (
+                      <button key={k} className={`seed build ${buildTool === k ? 'on' : ''} ${locked || !afford ? 'dim' : ''}`}
+                        title={v.desc} onClick={() => setBuildTool(k)}>
+                        <span className="seed-icon">{v.icon}</span>{v.name}
+                        <small>{v.zone} · {v.cost} xu{locked ? ` · cần cấp ${v.level}` : ''}{stats.counts[k] ? ` · đã có ${stats.counts[k]}` : ''}</small>
+                      </button>
+                    );
+                  })}
+                  <button className={`seed build demolish ${buildTool === 'demolish' ? 'on' : ''}`} onClick={() => setBuildTool('demolish')}>
+                    <span className="seed-icon">🧨</span>Phá dỡ<small>hoàn 30% vật liệu</small>
+                  </button>
+                </div>
+              </>}
+              {mode === 'farm' && <div className="seed-row">
                 {Object.entries(CROPS).map(([k, v]) => (
                   <button key={k} className={`seed ${crop === k && tool === 'plant' ? 'on' : ''}`}
                     onClick={() => { setCrop(k); setTool('plant'); }}>
@@ -239,7 +293,7 @@ export default function Home() {
                 ))}
                 <button className={`seed ${tool === 'water' ? 'on' : ''}`} onClick={() => setTool('water')}><span className="seed-icon">💧</span>Tưới<small>+20% lớn</small></button>
                 <button className={`seed ${tool === 'fertilize' ? 'on' : ''}`} onClick={() => setTool('fertilize')}><span className="seed-icon">♻️</span>Bón phân<small>tốc độ x2</small></button>
-              </div>
+              </div>}
               <div className="row">
                 <button disabled={!readyIds.length} onClick={() => act({ type: 'harvest', cellIds: readyIds }, `Thu hoạch ${readyIds.length} ô chín xong ạ.`)}>✨ Thu hoạch hết ({readyIds.length})</button>
                 <button className="ghost" disabled={!emptyIds.length} onClick={() => act({ type: 'plant', crop, cellIds: emptyIds.slice(0, 100) }, `Đã gieo ${CROPS[crop].name} khắp ô trống ạ.`)}>🌱 Gieo hết ô trống ({emptyIds.length})</button>
@@ -255,6 +309,7 @@ export default function Home() {
                 })}
                 <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp? Cây đang trồng sẽ mất ạ.')) act({ type: 'clearFarm' }, 'Sếp khoanh vườn mới giúp em ạ.'); }}>🛰️ Khoanh vườn khác</button>
               </div>
+              {selectedCell && state.structures?.[selectedCell] && <p className="note">{STRUCTURES[state.structures[selectedCell]].icon} Ô đang chọn: {STRUCTURES[state.structures[selectedCell]].name} · {STRUCTURES[state.structures[selectedCell]].desc}</p>}
               {selPlot && <p className="note">{CROPS[selPlot.crop].icon} Ô đang chọn: {CROPS[selPlot.crop].name} lớn {Math.round(progress(selPlot, now) * 100)}%
                 {selPlot.watered ? ' · đã tưới' : ''}{selPlot.boostUntil > now ? ' · đang bón phân x2' : ''}</p>}
             </div>
@@ -263,7 +318,7 @@ export default function Home() {
 
         {tab === 'world' && <div className="card">
           <h2>🗺️ Bản đồ tổng — mọi người chơi trên vườn thật</h2>
-          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật gần thời gian thực mỗi 15 giây. Bấm ghim để xem nông trại 2D của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
+          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật gần thời gian thực mỗi 15 giây. Bấm ghim để xem nông trại pixel của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
           <div className="row">
             <button className="ghost" onClick={() => { if (farm) { setWorldCenter(farm.center); setWorldZoom(14); } }}>🏡 Về vườn của Sếp</button>
             <button className="ghost" onClick={() => { setWorldCenter({ lat: 15.9, lng: 107.8 }); setWorldZoom(6); }}>🇻🇳 Xem cả Việt Nam</button>
@@ -275,10 +330,10 @@ export default function Home() {
             <div>
               <b>{selectedPlayer.mine ? '🏡' : '👨‍🌾'} {selectedPlayer.username}</b> · Cấp {selectedPlayer.level}
               {farm && !selectedPlayer.mine ? ` · cách vườn Sếp ${distKm(farm.center, selectedPlayer.center)} km` : ''}
-              <div className="note">Vườn thật {Number(selectedPlayer.areaM2 || 0).toLocaleString('vi-VN')} m² · {selectedPlayer.cells} ô đất · đang trồng {selectedPlayer.planted} ô · 🐔 {selectedPlayer.animals?.ga || 0} · 🐄 {selectedPlayer.animals?.bo || 0}</div>
+              <div className="note">Vườn thật {Number(selectedPlayer.areaM2 || 0).toLocaleString('vi-VN')} m² · {selectedPlayer.cells} ô đất · đang trồng {selectedPlayer.planted} ô · 🏗️ {selectedPlayer.structures || 0} công trình · 🐔 {selectedPlayer.animals?.ga || 0} · 🐄 {selectedPlayer.animals?.bo || 0}</div>
             </div>
             <div className="row">
-              <button onClick={() => openVisit(selectedPlayer)}>🏡 Xem nông trại 2D</button>
+              <button onClick={() => openVisit(selectedPlayer)}>🏡 Xem nông trại pixel</button>
               {!selectedPlayer.mine && <button className="ghost" onClick={() => act({ type: 'helpNeighbor', targetId: selectedPlayer.userId }, `Đã ghé tưới giúp vườn ${selectedPlayer.username} ạ.`)}>💧 Ghé tưới giúp</button>}
             </div>
           </div>}
@@ -348,7 +403,7 @@ export default function Home() {
             <button className="ghost" onClick={() => setVisit(null)}>✕ Đóng</button>
           </div>
           <p className="note">Vườn thật {Number(visit.farm.areaM2 || 0).toLocaleString('vi-VN')} m² tại vị trí của họ, cây đang lớn theo nhịp ngày game riêng. Kéo để di chuyển cảnh, lăn chuột để phóng ạ.</p>
-          <Farm2D farm={visit.farm} plots={visit.plots} buildings={visit.buildings} animals={visit.animals}
+          <Farm2D farm={visit.farm} plots={visit.plots} structures={visit.structures} buildings={visit.buildings} animals={visit.animals}
             now={now} readOnly ownerName={visit.username} />
           {visit.userId !== user.id && <div className="row" style={{ marginTop: 10 }}>
             <button onClick={() => act({ type: 'helpNeighbor', targetId: visit.userId }, `Đã ghé tưới giúp vườn ${visit.username} ạ.`)}>💧 Ghé tưới giúp vườn này</button>
@@ -357,7 +412,7 @@ export default function Home() {
       </div>}
 
       <nav className="bottom-nav">
-        {[['farm', '🏡', 'Nông trại 2D'], ['world', '🗺️', `Bản đồ tổng${players.length ? ` (${players.length})` : ''}`], ['inventory', '🎒', 'Kho & nuôi'], ['social', '🛒', 'Chợ & hàng xóm']].map(([k, icon, label]) =>
+        {[['farm', '🏡', 'Nông trại pixel'], ['world', '🗺️', `Bản đồ tổng${players.length ? ` (${players.length})` : ''}`], ['inventory', '🎒', 'Kho & nuôi'], ['social', '🛒', 'Chợ & hàng xóm']].map(([k, icon, label]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{icon}</span>{label}</button>)}
       </nav>
     </div>

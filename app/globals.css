@@ -94,3 +94,34 @@ h2{margin:14px 0 8px}
   .auth-hero h1{font-size:30px}
   .stage-hint{display:none}
 }
+
+/* ---- Phong cách pixel dễ thương: viền dày, bóng cứng, chữ mono ---- */
+body{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;background:linear-gradient(180deg,#bfe9ff 0,#dff6d8 240px,#fff6df 520px)}
+button{border:2px solid #26351f;border-radius:10px;box-shadow:0 3px 0 #26351f}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #26351f}
+button.ghost{border-color:#8a7a52;box-shadow:0 3px 0 #8a7a52}
+.card{border:2.5px solid #4a3521;border-radius:14px;box-shadow:0 5px 0 rgba(74,53,33,.35)}
+input,select{border:2px solid #8a7a52;border-radius:10px;font-family:inherit}
+.hud{background:linear-gradient(90deg,#2e7d32,#58b368);border-bottom:3px solid #26351f}
+.res{border:2px solid rgba(38,53,31,.55);border-radius:9px}
+.farm-stage{border:3px solid #4a3521;border-radius:14px;box-shadow:0 6px 0 rgba(74,53,33,.4)}
+.farm2d canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+.stage-badge,.stage-hint{border:2px solid rgba(255,243,214,.7);border-radius:9px}
+.guide-card{border:2.5px solid #4a3521;border-radius:12px;box-shadow:0 4px 0 rgba(74,53,33,.4)}
+.seed{border:2.5px solid #8a7a52;border-radius:12px;box-shadow:0 3px 0 #8a7a52}
+.seed.on{border-color:#2e7d32;box-shadow:0 3px 0 #2e7d32;background:#dff0c8}
+.seed.dim{opacity:.55}
+.seed.build .seed-icon{font-size:24px}
+.seed.demolish.on{background:#ffe0d6;border-color:#c24a38;box-shadow:0 3px 0 #c24a38}
+.mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.mode-tabs button{background:#f6efdb;color:#4a3d22;border:2.5px solid #8a7a52;box-shadow:0 3px 0 #8a7a52;padding:12px 8px;font-size:15px}
+.mode-tabs button.on{background:#58b368;color:#fff;border-color:#26351f;box-shadow:0 3px 0 #26351f}
+.town-stats{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}
+.town-stats span{background:#eef5e4;border:2px solid #b9d69a;border-radius:9px;padding:6px 10px;font-size:13.5px;font-weight:700}
+.build-row{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+.bottom-nav{border:2.5px solid #4a3521;border-radius:14px;box-shadow:0 5px 0 rgba(74,53,33,.4)}
+.bottom-nav button{border:0;box-shadow:none}
+.bottom-nav button:active{transform:none}
+.auth-feats span{border:2px solid #8a7a52;border-radius:9px}
+.stat{border:2px solid #b9d69a;border-radius:12px}
+@media(max-width:640px){.mode-tabs button{font-size:13px;padding:10px 4px}}
