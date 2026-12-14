@@ -157,12 +157,19 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
     const { bounds, cells, poly } = layout;
     const span = Math.max(bounds.w, bounds.d);
     scene.fog = new THREE.Fog(0x9fd3e8, span * 2.2, span * 5);
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, span * 12);
-    camera.position.set(bounds.cx + span * 0.48, span * 0.66, bounds.cz + span * 0.82);
+    // Vườn thật có thể rất rộng: camera mở đầu tập trung cụm ô đã mở khóa, vẫn phóng ra xem toàn vườn được.
+    const unlockedCells = cells.slice(0, Math.max(1, farm.unlocked || 50));
+    const focus = {
+      x: unlockedCells.reduce((a, c) => a + c.x, 0) / unlockedCells.length,
+      z: unlockedCells.reduce((a, c) => a + c.z, 0) / unlockedCells.length,
+    };
+    const viewSpan = THREE.MathUtils.clamp(span * 0.55, 42, 150);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, span * 14);
+    camera.position.set(focus.x + viewSpan * 0.48, viewSpan * 0.66, focus.z + viewSpan * 0.82);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(bounds.cx, 0, bounds.cz);
+    controls.target.set(focus.x, 0, focus.z);
     controls.enableDamping = true; controls.dampingFactor = 0.08;
-    controls.maxPolarAngle = Math.PI * 0.46; controls.minDistance = 8; controls.maxDistance = span * 3.2;
+    controls.maxPolarAngle = Math.PI * 0.46; controls.minDistance = 8; controls.maxDistance = span * 3.4;
 
     const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x5d7a43, 0.95); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff2d9, 2.2);
@@ -228,11 +235,11 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
     highlight.visible = false; scene.add(highlight);
 
     // Nhà, chuồng, công trình dọc mép bắc vườn.
-    const northZ = bounds.minZ - 7;
-    const spots = { house: bounds.cx - span * 0.32, barn: bounds.cx - span * 0.08, may_xay: bounds.cx + span * 0.14, bep: bounds.cx + span * 0.32, xuong_rang: bounds.cx + span * 0.5 };
+    const northZ = focus.z - viewSpan * 0.44;
+    const spots = { house: focus.x - viewSpan * 0.34, barn: focus.x - viewSpan * 0.1, may_xay: focus.x + viewSpan * 0.13, bep: focus.x + viewSpan * 0.3, xuong_rang: focus.x + viewSpan * 0.47 };
     const buildingObjs = {};
     Object.entries(spots).forEach(([kind, x]) => {
-      const b = building(kind); b.scale.setScalar(Math.max(1, span / 42)); b.position.set(x, 0, northZ); scene.add(b); buildingObjs[kind] = b;
+      const b = building(kind); b.scale.setScalar(THREE.MathUtils.clamp(span / 42, 1, 2.1)); b.position.set(x, 0, northZ); scene.add(b); buildingObjs[kind] = b;
     });
     // Biển tên nông trại.
     if (ownerName) {
@@ -243,7 +250,7 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
       g.fillText(`🌾 ${ownerName}`, 256, 66);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
       const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-      const ss = Math.max(1, span / 42); sign.scale.set(11 * ss, 2.75 * ss, 1); sign.position.set(spots.house, 7.6 * ss, northZ); scene.add(sign);
+      const ss = THREE.MathUtils.clamp(span / 42, 1, 2.1); sign.scale.set(11 * ss, 2.75 * ss, 1); sign.position.set(spots.house, 7.6 * ss, northZ); scene.add(sign);
     }
     // Cây quanh vườn, vị trí cố định theo hạt giống từ tọa độ.
     let seed = Math.abs(Math.round(farm.center.lat * 10000 + farm.center.lng * 10000)) || 7;
@@ -253,11 +260,11 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
       const t = rnd();
       const x = side === 0 ? bounds.minX - 4 - rnd() * 8 : side === 1 ? bounds.maxX + 4 + rnd() * 8 : bounds.minX + t * bounds.w;
       const z = side === 2 ? bounds.minZ - 13 - rnd() * 7 : side === 3 ? bounds.maxZ + 4 + rnd() * 8 : bounds.minZ + t * bounds.d;
-      const tr = tree((0.85 + rnd() * 0.9) * Math.max(1, span / 48)); tr.position.set(x, 0, z); tr.rotation.y = rnd() * Math.PI; scene.add(tr);
+      const tr = tree((0.85 + rnd() * 0.9) * THREE.MathUtils.clamp(span / 48, 1, 2)); tr.position.set(x, 0, z); tr.rotation.y = rnd() * Math.PI; scene.add(tr);
     }
     // Đèn sân cho ban đêm thật.
     const lamps = [];
-    [[bounds.minX + 2, bounds.minZ + 2], [bounds.maxX - 2, bounds.maxZ - 2]].forEach(([x, z]) => {
+    [[focus.x - viewSpan * 0.3, focus.z - viewSpan * 0.3], [focus.x + viewSpan * 0.3, focus.z + viewSpan * 0.3]].forEach(([x, z]) => {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0x5d4037 }));
       pole.position.set(x, 1.7, z); pole.castShadow = true; scene.add(pole);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
@@ -294,9 +301,9 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
     const rainGeo = new THREE.BufferGeometry();
     const rainPos = new Float32Array(rainCount * 3);
     for (let i = 0; i < rainCount; i++) {
-      rainPos[i * 3] = bounds.cx + (rnd() - 0.5) * span * 1.7;
-      rainPos[i * 3 + 1] = rnd() * span * 0.8;
-      rainPos[i * 3 + 2] = bounds.cz + (rnd() - 0.5) * span * 1.7;
+      rainPos[i * 3] = focus.x + (rnd() - 0.5) * viewSpan * 1.9;
+      rainPos[i * 3 + 1] = rnd() * viewSpan * 0.9;
+      rainPos[i * 3 + 2] = focus.z + (rnd() - 0.5) * viewSpan * 1.9;
     }
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
     const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x9fc7e8, size: span * 0.014, transparent: true, opacity: 0.75 }));
@@ -306,7 +313,7 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
     const flock = [];
     for (let i = 0; i < 30; i++) { const a = chicken(); a.scale.setScalar(1.5); a.visible = false; scene.add(a); flock.push({ obj: a, kind: 'ga', tx: 0, tz: 0, speed: 0.9 + rnd() * 0.7, wait: rnd() * 3 }); }
     for (let i = 0; i < 12; i++) { const a = cow(); a.visible = false; scene.add(a); flock.push({ obj: a, kind: 'bo', tx: 0, tz: 0, speed: 0.45 + rnd() * 0.3, wait: rnd() * 4 }); }
-    flock.forEach(a => { a.obj.position.set(bounds.cx + (rnd() - 0.5) * bounds.w * 0.7, 0, bounds.cz + (rnd() - 0.5) * bounds.d * 0.7); a.tx = a.obj.position.x; a.tz = a.obj.position.z; });
+    flock.forEach(a => { a.obj.position.set(focus.x + (rnd() - 0.5) * viewSpan * 0.55, 0, focus.z + (rnd() - 0.5) * viewSpan * 0.55); a.tx = a.obj.position.x; a.tz = a.obj.position.z; });
 
     dynRef.current = { scene, camera, renderer, controls, soil, stems, leaves, fruits, readyGlow, highlight, buildingObjs, flock, sun, hemi, stars, moon, clouds, cloudMat, rain, lamps, bounds, span, cells };
 
@@ -351,7 +358,7 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
       clouds.children.forEach((cl, i) => { cl.position.x += dt * span * 0.008 * (1 + i * 0.12); if (cl.position.x > bounds.cx + span * 1.3) cl.position.x = bounds.cx - span * 1.3; });
       if (rain.visible) {
         const pos = rainGeo.attributes.position;
-        for (let i = 0; i < rainCount; i++) { let y = pos.getY(i) - dt * span * 0.55; if (y < 0) y = span * 0.8; pos.setY(i, y); }
+        for (let i = 0; i < rainCount; i++) { let y = pos.getY(i) - dt * viewSpan * 0.6; if (y < 0) y = viewSpan * 0.9; pos.setY(i, y); }
         pos.needsUpdate = true;
       }
       flock.forEach(a => {
@@ -361,8 +368,8 @@ export default function Farm3D({ farm, plots, buildings, animals, weather, now, 
         if (dist < 0.4) {
           a.wait -= dt;
           if (a.wait <= 0) {
-            a.tx = bounds.cx + (Math.random() - 0.5) * bounds.w * 0.82;
-            a.tz = bounds.cz + (Math.random() - 0.5) * bounds.d * 0.82;
+            a.tx = focus.x + (Math.random() - 0.5) * viewSpan * 0.7;
+            a.tz = focus.z + (Math.random() - 0.5) * viewSpan * 0.7;
             a.wait = 1 + Math.random() * 4;
           }
           a.obj.position.y = 0;
