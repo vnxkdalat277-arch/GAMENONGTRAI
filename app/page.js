@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, farmStats, progress, gameClock } from '../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, farmStats, progress, gameClock } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
 const Farm2D = dynamic(() => import('../components/Farm2D'), { ssr: false, loading: () => <div className="farm2d loading2d">🌱 Đang dựng nông trại pixel trên mảnh vườn thật của Sếp…</div> });
@@ -287,6 +287,10 @@ export default function Home() {
                     <button className="warn" disabled={!bulkCells.length} onClick={async () => { const ok = await act({ type: 'removeStructures', cellIds: bulkCells }, 'Đã phá dỡ hàng loạt, hoàn 30% vật liệu ạ.'); if (ok) setBulkCells([]); }}>🧨 Phá dỡ hàng loạt</button>
                     <button className="ghost" onClick={() => setBulkCells([])}>Xóa chọn</button></>}
                 </div>
+                <div className="card" style={{ margin: '10px 0', padding: 12 }}>
+                  <b>⭐ Cấp {state.profile.level} · càng lên cấp càng mở khóa chức năng hay hơn</b>
+                  <div className="row" style={{ marginTop: 8 }}>{LEVEL_UNLOCKS.map(u => <span key={u.level} className="res" style={{ opacity: state.profile.level >= u.level ? 1 : .45 }}>{state.profile.level >= u.level ? '✓' : '🔒'} Cấp {u.level}: {u.icon} {u.name}</span>)}</div>
+                </div>
                 <p className="note">Chọn một vùng/công trình rồi bấm lên ô đất đã mở khóa để xây ạ. Đường, cây xanh và hoa làm cư dân hạnh phúc hơn; nhà thêm cư dân; khu ruộng thu hoạch thêm 1 sản phẩm. Phá dỡ hoàn 30% vật liệu ạ.</p>
                 <div className="seed-row build-row">
                   {Object.entries(STRUCTURES).map(([k, v]) => {
@@ -313,7 +317,7 @@ export default function Home() {
                   <button key={k} className={`seed ${crop === k && tool === 'plant' ? 'on' : ''}`}
                     onClick={() => { setCrop(k); setTool('plant'); }}>
                     <span className="seed-icon">{v.icon}</span>{v.name}
-                    <small>{v.seedCost} xu · {fmtTime(v.growSec)}</small>
+                    <small>{state.profile.level < (v.level || 1) ? `🔒 cấp ${v.level}` : `${v.seedCost} xu · ${fmtTime(v.growSec)}`}</small>
                   </button>
                 ))}
                 <button className={`seed ${tool === 'water' ? 'on' : ''}`} onClick={() => setTool('water')}><span className="seed-icon">💧</span>Tưới<small>+20% lớn</small></button>

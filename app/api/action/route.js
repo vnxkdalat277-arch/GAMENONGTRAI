@@ -46,6 +46,7 @@ export async function POST(req) {
   } else if (type === 'buyAnimal') {
     const a = ANIMALS[body.animal];
     if (!a) return err('Vật nuôi chưa hợp lệ ạ.');
+    if (state.profile.level < (a.level || 1)) return err(`${a.name} mở khóa ở cấp ${a.level} ạ Sếp.`);
     if ((state.animals[body.animal] || 0) >= a.max) return err(`Chuồng ${a.name.toLowerCase()} đã đầy ạ.`);
     if (state.profile.coins < a.cost) return err(`Cần ${a.cost} xu để mua ${a.name.toLowerCase()} ạ.`);
     const freeCell = state.farm?.cells.slice(0, state.farm.unlocked).find(c => !state.structures[c.id] && !state.plots[c.id] && !state.animalCells[c.id]);
@@ -67,6 +68,7 @@ export async function POST(req) {
     const crop = CROPS[body.crop];
     const ids = (body.cellIds || []).slice(0, 100);
     if (!crop || !state.farm) return err('Chưa chọn cây hoặc chưa có vườn ạ.');
+    if (state.profile.level < (crop.level || 1)) return err(`${crop.name} mở khóa ở cấp ${crop.level} ạ Sếp.`);
     const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
     let built = 0;
     for (const anchor of [...new Set(body.cellIds || [])].slice(0, 50)) {
