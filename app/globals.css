@@ -125,3 +125,36 @@ input,select{border:2px solid #8a7a52;border-radius:10px;font-family:inherit}
 .auth-feats span{border:2px solid #8a7a52;border-radius:9px}
 .stat{border:2px solid #b9d69a;border-radius:12px}
 @media(max-width:640px){.mode-tabs button{font-size:13px;padding:10px 4px}}
+
+/* ---- Tối ưu điện thoại: cảnh game lớn, HUD gọn, chạm dễ ---- */
+@media(max-width:640px){
+  .game-shell{padding-bottom:86px}
+  .hud{padding:7px 8px;gap:5px;flex-wrap:nowrap}
+  .hud-brand{display:none}
+  .hud-res{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;padding-bottom:2px}
+  .hud-res::-webkit-scrollbar{display:none}
+  .res{font-size:13px;padding:7px 9px;white-space:nowrap;flex:0 0 auto}
+  .hide-m{display:none!important}
+  .xpbar{width:44px}
+  .hud .ghost.small{min-height:38px;padding:7px 10px;flex:0 0 auto}
+  .game-main{padding:8px 8px 4px}
+  .farm2d{height:62dvh;min-height:430px}
+  .stage-badge{top:8px;left:8px;right:64px;font-size:12px;padding:7px 10px;border-radius:10px;line-height:1.35}
+  .farm2d-controls{right:8px;top:64px}
+  .farm2d-controls button{width:48px;height:48px;font-size:22px}
+  .guide-card{left:8px;right:8px;bottom:8px;max-width:none;font-size:13px}
+  .toolbar{padding:10px;margin-top:8px}
+  .mode-tabs button{min-height:50px;font-size:14px}
+  .seed-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+  .seed-row::-webkit-scrollbar{display:none}
+  .seed{flex:0 0 104px;min-height:92px;scroll-snap-align:start}
+  .seed.build{flex-basis:124px}
+  .row{gap:7px}
+  .row button{min-height:48px;flex:1 1 auto}
+  .bottom-nav{left:8px;right:8px;transform:none;bottom:8px;padding:6px;justify-content:space-between}
+  .bottom-nav button{flex:1;padding:8px 2px;font-size:11px;min-height:56px}
+  .bottom-nav button span{font-size:21px}
+  .toast{top:58px;font-size:14px}
+  .card{padding:12px}
+  input{font-size:16px;min-height:48px}
+}

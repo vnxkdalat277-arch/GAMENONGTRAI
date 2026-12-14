@@ -61,7 +61,6 @@ export default function Home() {
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [visit, setVisit] = useState(null);
   const [search, setSearch] = useState('');
-  const [lastSync, setLastSync] = useState(null);
   const [showGuide, setShowGuide] = useState(true);
   const offsetRef = useRef(0);
   const [now, setNow] = useState(Math.floor(Date.now() / 1000));
@@ -70,27 +69,26 @@ export default function Home() {
     try {
       const r = await fetch('/api/state'); const d = await r.json();
       if (d.serverNow) offsetRef.current = d.serverNow - Math.floor(Date.now() / 1000);
-      setUser(d.user); setState(d.state || null); setUsingTurso(d.usingTurso);
-      setLastSync(Math.floor(Date.now() / 1000));
+      setUser(prev => JSON.stringify(prev)===JSON.stringify(d.user) ? prev : d.user); setState(prev => JSON.stringify(prev)===JSON.stringify(d.state||null) ? prev : (d.state||null)); setUsingTurso(d.usingTurso);
     } catch { /* giữ trạng thái cũ */ }
   }, []);
   const loadSocial = useCallback(async () => {
     try {
       const r = await fetch('/api/social'); const d = await r.json();
-      if (r.ok) { setSocial(d); setLastSync(Math.floor(Date.now() / 1000)); }
+      if (r.ok) setSocial(prev => JSON.stringify(prev)===JSON.stringify(d) ? prev : d);
     } catch { /* giữ dữ liệu cũ */ }
   }, []);
 
   useEffect(() => {
     load();
-    const tick = setInterval(() => setNow(Math.floor(Date.now() / 1000) + offsetRef.current), 1000);
-    const poll = setInterval(() => { load(); }, 15000); // gần thời gian thực
+    const tick = setInterval(() => setNow(Math.floor(Date.now() / 1000) + offsetRef.current), 2000);
+    const poll = setInterval(() => { if (!document.hidden) load(); }, 60000); // cập nhật âm thầm, không nhảy màn hình
     return () => { clearInterval(tick); clearInterval(poll); };
   }, [load]);
   useEffect(() => {
     if (!user) return;
     loadSocial();
-    const poll = setInterval(loadSocial, 15000); // người chơi mới hiện trên bản đồ tổng
+    const poll = setInterval(() => { if (!document.hidden) loadSocial(); }, 60000);
     return () => clearInterval(poll);
   }, [user, loadSocial]);
   useEffect(() => {
@@ -201,10 +199,9 @@ export default function Home() {
             {state.profile.xp} XP</span>
           <span className="res coins">🪙 {state.profile.coins.toLocaleString('vi-VN')} xu</span>
           <span className="res">♻️ {state.inventory.phan_huu_co || 0} phân</span>
-          {farm && <span className="res">👥 {stats.residents} cư dân</span>}
-          {farm && <span className="res">😊 Hạnh phúc {stats.happiness}%</span>}
-          {farm && <span className="res weather">{clock.icon} {clock.label} · 1 ngày game = 6 phút</span>}
-          <span className="res sync">● {lastSync ? `đồng bộ ${Math.max(0, Math.floor(Date.now() / 1000) - lastSync)} giây trước` : 'đang đồng bộ'}</span>
+          {farm && <span className="res hide-m">👥 {stats.residents} cư dân</span>}
+          {farm && <span className="res hide-m">😊 Hạnh phúc {stats.happiness}%</span>}
+          {farm && <span className="res weather hide-m">{clock.icon} {clock.label} · 1 ngày game = 6 phút</span>}
           <button className="ghost small" onClick={async () => { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'logout' }) }); setUser(null); setState(null); }}>Đăng xuất</button>
         </div>
       </header>
@@ -318,7 +315,7 @@ export default function Home() {
 
         {tab === 'world' && <div className="card">
           <h2>🗺️ Bản đồ tổng — mọi người chơi trên vườn thật</h2>
-          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật gần thời gian thực mỗi 15 giây. Bấm ghim để xem nông trại pixel của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
+          <p className="note">Mỗi ghim là một nông trại thật của người chơi, cập nhật âm thầm mỗi phút. Bấm ghim để xem nông trại pixel của họ và ghé tưới giúp ạ. Hiện có <b>{players.length}</b> nông trại trên bản đồ.</p>
           <div className="row">
             <button className="ghost" onClick={() => { if (farm) { setWorldCenter(farm.center); setWorldZoom(14); } }}>🏡 Về vườn của Sếp</button>
             <button className="ghost" onClick={() => { setWorldCenter({ lat: 15.9, lng: 107.8 }); setWorldZoom(6); }}>🇻🇳 Xem cả Việt Nam</button>

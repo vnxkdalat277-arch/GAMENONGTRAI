@@ -135,7 +135,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
     const span = Math.max(24, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
     const viewSpan = clamp(span * 0.6, 32, 58);
     return { cells, poly, focus, span, viewSpan, bounds: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) } };
-  }, [farm]);
+  }, [farm?.cells?.length, farm?.center?.lat, farm?.center?.lng]); // eslint-disable-line
 
   useEffect(() => {
     if (!layout || !canvasRef.current || !wrapRef.current) return;
@@ -143,7 +143,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
     const ctx = canvas.getContext('2d');
     const { cells, poly, focus, viewSpan, bounds } = layout;
     const cam = camRef.current;
-    cam.fitted = false;
+    // Giữ nguyên camera khi dữ liệu cập nhật âm thầm, không nhảy màn hình.
 
     let seed = Math.abs(Math.round((farm.center.lat + farm.center.lng) * 10000)) || 7;
     const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -223,7 +223,7 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
       cam.fitted = true;
     }
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(3, window.devicePixelRatio || 1); // pixel mịn nét trên điện thoại
       W = wrap.clientWidth || 800; H = wrap.clientHeight || 520;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
@@ -344,7 +344,15 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
           const col = spr.pal[row[x]];
           if (!col) continue;
           const dx = flip ? wid - 1 - x : x;
-          R(x0 + dx * px, y0 + y * px, px + 0.5, px + 0.5, col);
+          const bx = x0 + dx * px, by = y0 + y * px, sub = px / 3;
+          R(bx, by, px + 0.5, px + 0.5, col);
+          // Vi điểm 3x3 trong mỗi pixel: sáng góc trên-trái, tối góc dưới-phải, hạt ngẫu nhiên ổn định.
+          ctx.globalAlpha = 0.28; R(bx, by, sub, sub, '#ffffff');
+          ctx.globalAlpha = 0.22; R(bx + sub * 2, by + sub * 2, sub, sub, '#26351f');
+          const hh = hash(x + ':' + y + ':' + col);
+          ctx.globalAlpha = 0.35;
+          R(bx + sub * (hh > 0.66 ? 2 : hh > 0.33 ? 1 : 0), by + sub * (hh > 0.5 ? 0 : 2), sub, sub, hh > 0.5 ? '#ffffff' : '#26351f');
+          ctx.globalAlpha = 1;
         }
       }
     };
@@ -638,6 +646,14 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
           ctx.strokeStyle = PAL.soilDark; ctx.lineWidth = Math.max(1.6, s / 9);
           for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(cx - hw, cy + i * hh / 2.4 + hh * 0.5); ctx.lineTo(cx + hw, cy + i * hh / 2.4 - hh * 0.5); ctx.stroke(); }
           ctx.restore();
+        }
+        if (!plot && !st) { // cỏ vi điểm mịn, mỗi ô nhiều hạt pixel nhỏ
+          const u = Math.max(1.2, s / 16);
+          for (let gi = 0; gi < 9; gi++) {
+            const gx = cx + (hash(c.id + 'gx' + gi) - 0.5) * hw * 1.35;
+            const gy = cy + (hash(c.id + 'gy' + gi) - 0.5) * hh * 1.2;
+            R(gx, gy - u * 2.2, u * 0.8, u * 2.2, gi % 3 ? PAL.leaf : PAL.leafLite);
+          }
         }
         if (!plot && !st && c.h > 0.8) { // hoa dại lấm tấm
           const u = Math.max(1.6, s / 10);
