@@ -88,7 +88,7 @@ export async function POST(req) {
     }
   } else if (type === 'setNpc') {
     state.npc.enabled = !!body.enabled;
-    if (CROPS[body.crop]) state.npc.crop = body.crop;
+    if (body.crop === 'auto' || CROPS[body.crop]) state.npc.crop = body.crop;
     if (state.npc.enabled) runNpc(state, now);
   } else if (type === 'removeStructure') {
     const cur = state.structures[body.cellId];

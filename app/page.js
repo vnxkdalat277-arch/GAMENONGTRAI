@@ -248,6 +248,10 @@ export default function Home() {
               <Farm2D farm={farm} plots={state.plots} structures={state.structures} buildings={state.buildings} animals={state.animals}
                 now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username}
                 buildTool={mode === 'build' ? buildTool : null} />
+              <div className="row" style={{ marginBottom: 8 }}>
+                <a className="ghost" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/@${farm.center.lat},${farm.center.lng},18z/data=!3m1!1e3`}>🗺️ Mở vị trí thật trên Google Maps vệ tinh</a>
+                <span className="note">Vị trí lấy theo tọa độ thật; vào farm rồi Sếp xây và quy hoạch thế nào tùy ý ạ.</span>
+              </div>
               <div className="stage-badge">
                 🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
                 {readyIds.length > 0 && <> · ✨ {readyIds.length} ô chín</>}
@@ -320,8 +324,8 @@ export default function Home() {
               <div className="card" style={{ margin: '10px 0', padding: 12 }}>
                 <div className="row spread"><b>👨‍🌾 NPC nông dân tự vận hành</b>
                   <button className={state.npc?.enabled ? 'on' : 'ghost'} onClick={() => act({ type: 'setNpc', enabled: !state.npc?.enabled, crop }, state.npc?.enabled ? 'Đã cho NPC nghỉ ạ.' : 'NPC bắt đầu tự trồng, chăm sóc, thu hoạch và bán nông sản ạ.')}>{state.npc?.enabled ? '✓ Đang làm việc' : 'Bật NPC'}</button></div>
-                <p className="note">NPC tự gieo cây Sếp chọn ở ô trống/khu ruộng, tự tưới, thu hoạch chín rồi bán ngay, thu trứng/sữa rồi bán. Mỗi cư dân chăm tối đa 12 ô, xây thêm nhà để tăng sức làm. Sếp chỉ việc xây và quản lý trang trại cho đẹp ạ.</p>
-                <div className="row">{Object.entries(CROPS).map(([k, v]) => <button key={k} className={state.npc?.crop === k ? 'on' : 'ghost'} onClick={() => { setCrop(k); act({ type: 'setNpc', enabled: !!state.npc?.enabled, crop: k }, `NPC sẽ trồng ${v.name.toLowerCase()} ạ.`); }}>{v.icon} {v.name}</button>)}</div>
+                <p className="note">Nhân vật NPC tự làm việc hoàn toàn: tự chọn cây luân canh sinh sôi theo khu ruộng Sếp quy hoạch, tự gieo, tưới, thu hoạch rồi bán, thu trứng/sữa/len rồi bán, kể cả khi Sếp vắng mặt. Mỗi cư dân chăm tối đa 12 ô, xây thêm nhà dân để tăng sức làm. Sếp chỉ quy hoạch đất và xây farm theo ý mình ạ.</p>
+                <div className="row"><button className={state.npc?.crop === 'auto' ? 'on' : 'ghost'} onClick={() => act({ type: 'setNpc', enabled: true, crop: 'auto' }, 'NPC tự chọn cây luân canh ạ.')}>🤖 Tự chọn cây</button>{Object.entries(CROPS).map(([k, v]) => <button key={k} className={state.npc?.crop === k ? 'on' : 'ghost'} onClick={() => { setCrop(k); act({ type: 'setNpc', enabled: !!state.npc?.enabled, crop: k }, `NPC sẽ trồng ${v.name.toLowerCase()} ạ.`); }}>{v.icon} {v.name}</button>)}</div>
                 {state.npc?.log && <p className="note">🕐 {state.npc.log}</p>}
               </div>
               <div className="row">
