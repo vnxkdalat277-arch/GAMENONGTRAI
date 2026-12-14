@@ -70,14 +70,86 @@ export async function POST(req) {
     if (!crop || !state.farm) return err('Chưa chọn cây hoặc chưa có vườn ạ.');
     if (state.profile.level < (crop.level || 1)) return err(`${crop.name} mở khóa ở cấp ${crop.level} ạ Sếp.`);
     const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
+    const valid = ids.filter(id => unlockedIds.has(id) && !state.plots[id] && (!state.structures[id] || state.structures[id] === 'field'));
+    const cost = valid.length * crop.seedCost;
+    if (!valid.length) return err('Ô này chưa mở khóa, đã có cây hoặc đang có công trình ạ.');
+    if (state.profile.coins < cost) return err('Chưa đủ xu mua hạt giống ạ.');
+    state.profile.coins -= cost;
+    for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostFrom: 0, boostUntil: 0, watered: false };
+  } else if (type === 'care') {
+    const plot = state.plots[body.cellId];
+    if (!plot) return err('Ô này chưa có cây ạ.');
+    if (body.kind === 'water') plot.watered = true;
+    if (body.kind === 'fertilize') {
+      if ((state.inventory.phan_huu_co || 0) < 1) return err('Hết phân hữu cơ rồi ạ.');
+      state.inventory.phan_huu_co--; plot.boostFrom = now; plot.boostUntil = now + 300;
+    }
+    gainXp(state, 1);
+  } else if (type === 'harvest') {
+    const ids = (body.cellIds || []).slice(0, 100);
+    let done = 0;
+    for (const id of ids) {
+      const plot = state.plots[id];
+      if (!plot || progress(plot, now) < 1) continue;
+      state.inventory[plot.crop] = (state.inventory[plot.crop] || 0) + (state.structures[id] === 'field' ? 3 : 2);
+      gainXp(state, CROPS[plot.crop].xp);
+      delete state.plots[id]; done++;
+    }
+    if (!done) return err('Cây chưa chín ạ.');
+    state.stats.harvested += done;
+    state.inventory.phan_huu_co = (state.inventory.phan_huu_co || 0) + (done >= 5 ? 1 : 0);
+  } else if (type === 'sell') {
+    const item = ITEMS[body.item];
+    const have = state.inventory[body.item] || 0;
+    const qty = body.qty === 'all' ? have : Math.max(1, Math.min(9999, Number(body.qty) || 1));
+    if (!item || have < qty || qty < 1) return err('Kho chưa đủ món này ạ.');
+    state.inventory[body.item] -= qty;
+    state.profile.coins += item.sell * qty;
+  } else if (type === 'sellAll') {
+    let total = 0;
+    for (const [key, item] of Object.entries(ITEMS)) {
+      const qty = state.inventory[key] || 0;
+      if (qty > 0) { total += item.sell * qty; state.inventory[key] = 0; }
+    }
+    if (!total) return err('Kho chưa có vật phẩm nào để bán ạ.');
+    state.profile.coins += total;
+  } else if (type === 'placeStructure') {
+    const def = STRUCTURES[body.structure];
+    if (!def || !state.farm) return err('Công trình chưa hợp lệ hoặc chưa có vườn ạ.');
+    if (state.profile.level < def.level) return err(`${def.name} cần cấp ${def.level} ạ Sếp.`);
+    if (state.profile.coins < def.cost) return err(`Cần ${def.cost} xu để xây ${def.name.toLowerCase()} ạ.`);
+    if (!placeGroup(state, body.structure, body.cellId)) return err(`Chưa đủ ${def.size || 1} ô trống gần đó cho ${def.name.toLowerCase()} ạ.`);
+    state.profile.coins -= def.cost;
+    if (body.structure in state.buildings) state.buildings[body.structure] = true;
+    gainXp(state, def.xp);
+  } else if (type === 'moveStructure') {
+    const cur = state.structures[body.cellId];
+    if (!cur || !state.farm) return err('Ô này chưa có công trình để di chuyển ạ.');
+    const gid = state.structureGroups[body.cellId];
+    const own = gid ? Object.keys(state.structureGroups).filter(id => state.structureGroups[id] === gid) : [body.cellId];
+    const size = STRUCTURES[cur].size || own.length;
+    for (const id of own) { delete state.structures[id]; delete state.structureGroups[id]; }
+    const dest = nearestEmpty(state, body.toCellId, size);
+    if (dest.length < size) {
+      const rgid = uid();
+      for (const id of own) { state.structures[id] = cur; state.structureGroups[id] = rgid; }
+      return err('Chưa đủ ô trống ở nơi mới để di chuyển ạ.');
+    }
+    const ngid = uid();
+    for (const id of dest) { delete state.plots[id]; state.structures[id] = cur; state.structureGroups[id] = ngid; }
+  } else if (type === 'placeStructures') {
+    const def = STRUCTURES[body.structure];
+    if (!def || !state.farm) return err('Công trình chưa hợp lệ hoặc chưa có vườn ạ.');
+    if (state.profile.level < def.level) return err(`${def.name} cần cấp ${def.level} ạ Sếp.`);
     let built = 0;
-    for (const anchor of [...new Set(body.cellIds || [])].slice(0, 50)) {
+    for (const anchor of [...new Set(body.cellIds || [])].slice(0, 100)) {
       if (state.profile.coins < def.cost) break;
+      if (state.structures[anchor]) continue;
       if (placeGroup(state, body.structure, anchor)) { state.profile.coins -= def.cost; built++; }
     }
-    if (!built) return err(`Chưa đủ ô trống, mỗi ${def.name.toLowerCase()} cần ${def.size||1} ô ạ.`);
-    const affordable = built;
-    gainXp(state, def.xp * affordable);
+    if (!built) return err(`Chưa đủ ô trống, mỗi ${def.name.toLowerCase()} cần ${def.size || 1} ô ạ.`);
+    if (body.structure in state.buildings) state.buildings[body.structure] = true;
+    gainXp(state, def.xp * built);
   } else if (type === 'removeStructures') {
     const seedIds = [...new Set(body.cellIds || [])].slice(0, 200).filter(id => state.structures[id] && !state.plots[id]);
     const gids = new Set(seedIds.map(id=>state.structureGroups[id]).filter(Boolean));
