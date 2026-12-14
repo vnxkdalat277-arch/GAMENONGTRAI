@@ -1,6 +1,6 @@
 # Real-World Farm 2D — Nông trại trên vườn thật
 
-Người chơi khoanh đúng mảnh vườn thật của mình trên bản đồ vệ tinh. Hình dáng và vị trí vườn quyết định bố cục nông trại 2D đẳng cự vẽ bằng Canvas: mặt đất là ảnh vệ tinh thật của mảnh vườn, ô đất 2m × 2m theo đúng ranh, nhà/chuồng/công trình, cây trồng lớn dần theo giờ máy chủ, gà bò đi lại trong sân. Ngày đêm theo giờ địa phương tại vườn, thời tiết thật Open-Meteo (mưa/nắng/sương) hiển thị trong cảnh 2D và ảnh hưởng tốc độ cây lớn. Bản đồ tổng vệ tinh hiện ghim tên mọi người chơi tại vườn thật của họ, cập nhật gần thời gian thực mỗi 15 giây; bấm ghim để xem nông trại 2D của họ và ghé tưới giúp. Có kho, chế biến, chợ nông sản, hàng xóm 20km. Không pay-to-win.
+Người chơi khoanh đúng mảnh vườn thật của mình trên bản đồ vệ tinh. Hình dáng và vị trí vườn quyết định bố cục nông trại 2D đẳng cự vẽ bằng Canvas: mặt đất là ảnh vệ tinh thật của mảnh vườn, ô đất 2m × 2m theo đúng ranh, nhà/chuồng/công trình khối đẳng cự, cây trồng lớn dần theo nhịp game, gà bò đi lại trong sân. Game chạy nhịp riêng: một ngày game dài 6 phút, phần lớn thời gian sáng đẹp, hoàng hôn và đêm ngắn chỉ lướt qua; không đồng bộ giờ hay thời tiết thật, cây lớn theo thời gian game rút ngắn (rau 45 giây, lúa 90 giây, cà chua 4 phút, dâu 7 phút, cà phê 15 phút) tính bằng giờ máy chủ. Cây trồng, nhà/chuồng/công trình, cây quanh vườn, đất luống và ao nước đều vẽ chi tiết bằng Canvas: lá/gân/hoa/quả theo giai đoạn, mái ngói có vân, tường, cửa sổ, hiên, ống khói, tán lá nhiều lớp, ao phản chiếu gợn sóng. Bản đồ tổng vệ tinh hiện ghim tên mọi người chơi tại vườn thật của họ, cập nhật gần thời gian thực mỗi 15 giây; bấm ghim để xem nông trại 2D của họ và ghé tưới giúp. Có kho, chế biến, chợ nông sản, hàng xóm 20km. Không pay-to-win.
 
 ## Chạy thử cục bộ
 
@@ -31,7 +31,7 @@ Tuyệt đối không commit `TURSO_AUTH_TOKEN` hay `AUTH_SECRET` lên GitHub.
 - Turso (libSQL/SQLite): tài khoản, trạng thái vườn, chợ nông sản. Trình duyệt không gọi Turso trực tiếp, mọi đọc/ghi qua API máy chủ.
 - Mật khẩu băm bằng scrypt, phiên đăng nhập cookie HTTP-only ký HMAC.
 - Giờ trồng cây tính theo timestamp máy chủ.
-- Bản đồ vệ tinh Esri World Imagery, tìm địa điểm OpenStreetMap Nominatim, thời tiết Open-Meteo.
+- Bản đồ vệ tinh Esri World Imagery, tìm địa điểm OpenStreetMap Nominatim. Không gọi API thời tiết; nhịp ngày game tính từ giờ máy chủ.
 
 ## Lộ trình chỉnh sửa dần
 

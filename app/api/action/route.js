@@ -18,11 +18,9 @@ export async function POST(req) {
     if (!Array.isArray(polygon) || polygon.length < 3 || !Array.isArray(cells) || !cells.length) return err('Vườn chưa hợp lệ ạ.');
     state.farm = { polygon: polygon.slice(0, 100), center, areaM2: Math.round(areaM2), cells: cells.slice(0, 5000), unlocked: Math.min(50, cells.length) };
     state.plots = {};
-    state.weather = null; // lấy lại thời tiết đúng vị trí vườn mới
   } else if (type === 'clearFarm') {
     state.farm = null;
     state.plots = {};
-    state.weather = null;
   } else if (type === 'buyAnimal') {
     const a = ANIMALS[body.animal];
     if (!a) return err('Vật nuôi chưa hợp lệ ạ.');
@@ -50,15 +48,14 @@ export async function POST(req) {
     if (!valid.length) return err('Ô này chưa mở khóa hoặc đã có cây ạ.');
     if (state.profile.coins < cost) return err('Chưa đủ xu mua hạt giống ạ.');
     state.profile.coins -= cost;
-    const speedFactor = state.weather?.factor || 1; // thời tiết thật lúc gieo quyết định tốc độ
-    for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostUntil: 0, watered: false, speedFactor };
+    for (const id of valid) state.plots[id] = { crop: body.crop, plantedAt: now, boostFrom: 0, boostUntil: 0, watered: false };
   } else if (type === 'care') {
     const plot = state.plots[body.cellId];
     if (!plot) return err('Ô này chưa có cây ạ.');
     if (body.kind === 'water') plot.watered = true;
     if (body.kind === 'fertilize') {
       if ((state.inventory.phan_huu_co || 0) < 1) return err('Hết phân hữu cơ rồi ạ.');
-      state.inventory.phan_huu_co--; plot.boostUntil = now + 1800;
+      state.inventory.phan_huu_co--; plot.boostFrom = now; plot.boostUntil = now + 300;
     }
     gainXp(state, 1);
   } else if (type === 'harvest') {

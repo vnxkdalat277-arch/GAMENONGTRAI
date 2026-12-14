@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, progress, weatherLabel } from '../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, progress, gameClock } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
 const Farm2D = dynamic(() => import('../components/Farm2D'), { ssr: false, loading: () => <div className="farm2d loading2d">🌱 Đang dựng nông trại 2D trên mảnh vườn thật của Sếp…</div> });
@@ -146,8 +146,8 @@ export default function Home() {
     <div className="auth-wrap">
       <div className="auth-hero">
         <h1>🌾 Real-World Farm 2D</h1>
-        <p>Nông trại 2D dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, hình dáng vườn quyết định bố cục 2D, ngày đêm và thời tiết theo vị trí thật, mọi người chơi cùng hiện trên bản đồ tổng.</p>
-        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại 2D</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌧️ Thời tiết thật</span></div>
+        <p>Nông trại 2D dựng trên đúng mảnh vườn thật của Sếp: khoanh vùng trên bản đồ vệ tinh, hình dáng vườn quyết định bố cục 2D, nhịp ngày game riêng sáng đẹp, mọi người chơi cùng hiện trên bản đồ tổng.</p>
+        <div className="auth-feats"><span>🛰️ Vườn thật</span><span>🏡 Nông trại 2D</span><span>🐔 Chăn nuôi</span><span>🗺️ Bản đồ tổng</span><span>🌞 Ngày game 6 phút</span></div>
       </div>
       <div className="card auth-card">
         <h2>{auth.mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h2>
@@ -165,9 +165,7 @@ export default function Home() {
   );
 
   const farm = state.farm;
-  const weather = state.weather;
-  const localHour = weather ? ((now + (weather.utcOffset ?? 25200)) % 86400) / 3600 : null;
-  const localClock = localHour == null ? '' : `${String(Math.floor(localHour)).padStart(2, '0')}:${String(Math.floor((localHour % 1) * 60)).padStart(2, '0')}`;
+  const clock = gameClock(now); // nhịp game riêng, không phải giờ thật tại vườn
   const readyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => state.plots[c.id] && progress(state.plots[c.id], now) >= 1).map(c => c.id) : [];
   const emptyIds = farm ? farm.cells.slice(0, farm.unlocked).filter(c => !state.plots[c.id]).map(c => c.id) : [];
   const xpBase = 50 * (state.profile.level - 1) ** 2, xpNext = 50 * state.profile.level ** 2;
@@ -185,7 +183,7 @@ export default function Home() {
             {state.profile.xp} XP</span>
           <span className="res coins">🪙 {state.profile.coins.toLocaleString('vi-VN')} xu</span>
           <span className="res">♻️ {state.inventory.phan_huu_co || 0} phân</span>
-          {farm && <span className="res weather">{weatherLabel(weather)}{weather ? ` · ${weather.temp}°C · 🕐 ${localClock} tại vườn` : ''}</span>}
+          {farm && <span className="res weather">{clock.icon} {clock.label} · 1 ngày game = 6 phút</span>}
           <span className="res sync">● {lastSync ? `đồng bộ ${Math.max(0, Math.floor(Date.now() / 1000) - lastSync)} giây trước` : 'đang đồng bộ'}</span>
           <button className="ghost small" onClick={async () => { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'logout' }) }); setUser(null); setState(null); }}>Đăng xuất</button>
         </div>
@@ -215,7 +213,7 @@ export default function Home() {
           {farm && <>
             <div className="farm-stage">
               <Farm2D farm={farm} plots={state.plots} buildings={state.buildings} animals={state.animals}
-                weather={weather} now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username} />
+                now={now} selectedId={selectedCell} onCell={cellClick} ownerName={user.username} />
               <div className="stage-badge">
                 🛰️ Vườn thật {farm.areaM2.toLocaleString('vi-VN')} m² · {farm.cells.length} ô 2m×2m · mở {farm.unlocked} ô
                 {readyIds.length > 0 && <> · ✨ {readyIds.length} ô chín</>}
@@ -224,7 +222,7 @@ export default function Home() {
                 <b>🌱 Cách chơi nhanh</b>
                 <span>1. Chọn hạt giống ở thanh dưới</span>
                 <span>2. Bấm ô đất nâu để gieo, ô chín phát sáng vàng thì bấm để thu hoạch</span>
-                <span>3. Kéo cảnh, phóng to thu nhỏ; cây lớn theo giờ và thời tiết thật tại vườn</span>
+                <span>3. Kéo cảnh, phóng to thu nhỏ; cây lớn theo nhịp ngày game riêng (1 ngày game = 6 phút), không theo giờ thật</span>
                 <button className="small" onClick={() => { setShowGuide(false); try { localStorage.setItem('rwf-guide-done', '1'); } catch {} }}>Đã hiểu ạ</button>
               </div>}
               <div className="stage-hint">Kéo để di chuyển cảnh · lăn chuột hoặc chụm hai ngón để phóng · bấm ô đất để gieo / chăm / thu hoạch</div>
@@ -258,7 +256,6 @@ export default function Home() {
                 <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp? Cây đang trồng sẽ mất ạ.')) act({ type: 'clearFarm' }, 'Sếp khoanh vườn mới giúp em ạ.'); }}>🛰️ Khoanh vườn khác</button>
               </div>
               {selPlot && <p className="note">{CROPS[selPlot.crop].icon} Ô đang chọn: {CROPS[selPlot.crop].name} lớn {Math.round(progress(selPlot, now) * 100)}%
-                {selPlot.speedFactor && selPlot.speedFactor !== 1 ? ` · thời tiết lúc gieo x${String(selPlot.speedFactor).replace('.', ',')}` : ''}
                 {selPlot.watered ? ' · đã tưới' : ''}{selPlot.boostUntil > now ? ' · đang bón phân x2' : ''}</p>}
             </div>
           </>}
@@ -341,7 +338,7 @@ export default function Home() {
             <button onClick={() => act({ type: 'buyMarket', listingId: m.id }).then(loadSocial)}>Mua</button></div>)}
         </div>}
 
-        <p className="note center">{usingTurso ? 'Dữ liệu lưu trên Turso qua máy chủ ạ.' : 'Đang chạy thử cục bộ, chưa nối Turso ạ.'} Cây lớn theo giờ máy chủ và thời tiết thật tại vườn, chỉnh giờ điện thoại không gian lận được ạ.</p>
+        <p className="note center">{usingTurso ? 'Dữ liệu lưu trên Turso qua máy chủ ạ.' : 'Đang chạy thử cục bộ, chưa nối Turso ạ.'} Cây lớn theo nhịp ngày game riêng tính bằng giờ máy chủ (1 ngày game = 6 phút), không theo giờ hay thời tiết thật, chỉnh giờ điện thoại không gian lận được ạ.</p>
       </main>
 
       {visit && <div className="visit-overlay" onClick={() => setVisit(null)}>
@@ -350,9 +347,9 @@ export default function Home() {
             <h2>🏡 Nông trại của {visit.username} · Cấp {visit.level}</h2>
             <button className="ghost" onClick={() => setVisit(null)}>✕ Đóng</button>
           </div>
-          <p className="note">Vườn thật {Number(visit.farm.areaM2 || 0).toLocaleString('vi-VN')} m² tại vị trí của họ, cây đang lớn theo thời gian thật. Kéo để di chuyển cảnh, lăn chuột để phóng ạ.</p>
+          <p className="note">Vườn thật {Number(visit.farm.areaM2 || 0).toLocaleString('vi-VN')} m² tại vị trí của họ, cây đang lớn theo nhịp ngày game riêng. Kéo để di chuyển cảnh, lăn chuột để phóng ạ.</p>
           <Farm2D farm={visit.farm} plots={visit.plots} buildings={visit.buildings} animals={visit.animals}
-            weather={visit.weather} now={now} readOnly ownerName={visit.username} />
+            now={now} readOnly ownerName={visit.username} />
           {visit.userId !== user.id && <div className="row" style={{ marginTop: 10 }}>
             <button onClick={() => act({ type: 'helpNeighbor', targetId: visit.userId }, `Đã ghé tưới giúp vườn ${visit.username} ạ.`)}>💧 Ghé tưới giúp vườn này</button>
           </div>}
