@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc, makeOrders, ACHIEVEMENTS, farmStats, UPGRADES } from '../../../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc, makeOrders, ACHIEVEMENTS, farmStats, UPGRADES, PETS } from '../../../lib/game';
 
 
 const cellXY = id => { const [x,y]=String(id).split('_').map(Number); return {x:x||0,y:y||0}; };
@@ -264,6 +264,21 @@ export async function POST(req) {
     if (state.profile.coins < u.cost) return err(`Cần ${u.cost} xu ạ.`);
     state.profile.coins -= u.cost; state.upgrades[body.upgrade] = true; gainXp(state, 20);
     if (body.upgrade === 'tuoi_tu_dong') state.soilHealth = Math.min(100, state.soilHealth + 10);
+  } else if (type === 'dailyReward') {
+    const today = new Date(now * 1000).toISOString().slice(0, 10);
+    if (state.dailyClaimed === today) return err('Hôm nay Sếp nhận quà rồi ạ.');
+    state.dailyClaimed = today; state.profile.coins += 100; gainXp(state, 10);
+  } else if (type === 'luckySpin') {
+    if (state.profile.coins < 20) return err('Cần 20 xu quay may mắn ạ.');
+    state.profile.coins -= 20;
+    const prize = [0, 10, 30, 50, 100, 200][Math.floor(Math.random() * 6)];
+    state.profile.coins += prize; gainXp(state, 2);
+    await saveState(userId, state);
+    return NextResponse.json({ ok: true, state, serverNow: now, prize });
+  } else if (type === 'buyPet') {
+    const pet = PETS[body.pet];
+    if (!pet || state.profile.coins < pet.cost) return err('Chưa đủ xu mua thú cưng ạ.');
+    state.profile.coins -= pet.cost; state.pet = body.pet; gainXp(state, 10);
   } else return err('Thao tác chưa hợp lệ ạ.');
 
   state.diaryPages = Math.max(state.diaryPages || 1, Math.min(12, 1 + Math.floor(state.stats.harvested / 25)));
