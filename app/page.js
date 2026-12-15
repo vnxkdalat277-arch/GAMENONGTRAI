@@ -60,6 +60,7 @@ export default function Home() {
   const [bulkSelect, setBulkSelect] = useState(false);
   const [bulkCells, setBulkCells] = useState([]);
   const [moveFrom, setMoveFrom] = useState(null);
+  const [selectedStructure, setSelectedStructure] = useState(null);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [visit, setVisit] = useState(null);
   const [search, setSearch] = useState('');
@@ -127,6 +128,7 @@ export default function Home() {
     setSelectedCell(cell.id);
     if (!state.farm || index >= state.farm.unlocked) { setMsg('Ô này chưa mở khóa ạ Sếp. Lên cấp 2 rồi mở thêm đất nhé ạ.'); return; }
     const structure = state.structures?.[cell.id];
+    if (structure) setSelectedStructure(structure);
     if (mode === 'build' && buildTool === 'move') {
       if (!moveFrom) {
         if (!structure) { setMsg('Sếp chạm vào công trình muốn di chuyển trước ạ.'); return; }
