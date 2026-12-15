@@ -51,6 +51,7 @@ export async function POST(req) {
     const homeCount = Object.values(state.structures).filter(v => v === a.home).length;
     const perHome = a.home === 'pond' ? 10 : 1;
     state.boughtAnimals = state.boughtAnimals || {};
+    if (state.boughtAnimalsVersion !== 2) { state.boughtAnimals = {}; state.boughtAnimalsVersion = 2; }
     if (state.boughtAnimals[body.animal] === undefined) state.boughtAnimals[body.animal] = 0;
     if (state.boughtAnimals[body.animal] >= homeCount * perHome) return err(`Cần xây thêm ${STRUCTURES[a.home]?.name || 'chuồng'} ạ, mỗi công trình chứa ${perHome} con ${a.name.toLowerCase()}.`);
     if ((state.animals[body.animal] || 0) >= a.max) return err(`Chuồng ${a.name.toLowerCase()} đã đầy ạ.`);
