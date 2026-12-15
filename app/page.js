@@ -343,6 +343,7 @@ export default function Home() {
               </div>}
               {mode === 'farm' && <>
               <div className="card" style={{ margin: '10px 0', padding: 12 }}>
+                <p className="note">🍚 Áp lực lương thực: mỗi ngày cần {foodNeed(state).total} phần ăn ({foodNeed(state).farmers} cho nông dân, {foodNeed(state).animals} cho vật nuôi). Kho thức ăn hiện có {foodStock(state)} phần{state.foodShortage ? `, đang thiếu ${state.foodShortage} phần` : ''}. 💰 Lương nông dân: {salaryNeed(state)} xu/ngày{state.salaryShortage ? `, đang thiếu lương ${state.salaryShortage} xu` : ''}. Nông dân và vật nuôi càng nhiều càng phải trồng nhiều thức ăn và kiếm đủ tiền trả lương ạ.</p>
                 <div className="row spread"><b>👨‍🌾 NPC nông dân tự vận hành</b>
                   <button className={state.npc?.enabled ? 'on' : 'ghost'} onClick={() => act({ type: 'setNpc', enabled: !state.npc?.enabled, crop }, state.npc?.enabled ? 'Đã cho NPC nghỉ ạ.' : 'NPC bắt đầu tự trồng, chăm sóc, thu hoạch và bán nông sản ạ.')}>{state.npc?.enabled ? '✓ Đang làm việc' : 'Bật NPC'}</button></div>
                 <p className="note">Nhân vật NPC tự làm việc hoàn toàn: tự chọn cây luân canh sinh sôi theo khu ruộng Sếp quy hoạch, tự gieo, tưới, thu hoạch rồi bán, thu trứng/sữa/len rồi bán, kể cả khi Sếp vắng mặt. Mỗi nông dân chăm tối đa 12 ô, xây thêm nhà dân để tăng sức làm. Sếp chỉ quy hoạch đất và xây farm theo ý mình ạ.</p>
