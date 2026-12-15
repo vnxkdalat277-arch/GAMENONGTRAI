@@ -244,6 +244,15 @@ export async function POST(req) {
     const value = a.id.startsWith('harvest') ? state.stats.harvested : a.id === 'residents10' ? farmStats(state).residents : state.profile.level;
     if (value < a.target) return err('Chưa đạt thành tựu này ạ.');
     state.claimed.push(a.id); state.profile.coins += a.reward; gainXp(state, 15);
+  } else if (type === 'hireFarmer') {
+    if (state.profile.coins < 50) return err('Cần 50 xu để thuê nông dân ạ.');
+    state.profile.coins -= 50;
+    const names = ['Bình','Chi','Dũng','Hà','Khôi','Lan','Minh','Ngọc','Phúc','Quân','Thảo','Tuấn'];
+    state.farmers.push({ name: 'Nông dân ' + names[state.farmers.length % names.length], age: 20 + Math.floor(Math.random()*15), role: body.role || 'trong_trot', skill: 1 });
+  } else if (type === 'setFarmerRole') {
+    if (state.farmers[body.index]) state.farmers[body.index].role = body.role;
+  } else if (type === 'setFarmStyle') {
+    state.farmStyle = body.style === 'tang_toc' ? 'tang_toc' : 'ben_vung';
   } else return err('Thao tác chưa hợp lệ ạ.');
 
   await saveState(userId, state);

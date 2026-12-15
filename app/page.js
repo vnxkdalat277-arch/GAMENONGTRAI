@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Farm2D from '../components/Farm2D';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, ACHIEVEMENTS, farmStats, progress, gameClock } from '../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, ACHIEVEMENTS, FARMER_ROLES, LONG_GOALS, farmStats, progress, gameClock } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
 
@@ -215,7 +215,7 @@ export default function Home() {
             {state.profile.xp} XP</span>
           <span className="res coins">🪙 {state.profile.coins.toLocaleString('vi-VN')} xu</span>
           <span className="res">♻️ {state.inventory.phan_huu_co || 0} phân</span>
-          {farm && <span className="res hide-m">👥 {stats.residents} cư dân</span>}
+          {farm && <span className="res hide-m">👥 {stats.residents} nông dân</span>}
           {farm && <span className="res hide-m">😊 Hạnh phúc {stats.happiness}%</span>}
           {farm && <span className="res weather hide-m">{clock.icon} {clock.label} · 1 ngày game = 6 phút</span>}
           <button className="ghost small" onClick={async () => { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'logout' }) }); setUser(null); setState(null); }}>Đăng xuất</button>
@@ -269,7 +269,7 @@ export default function Home() {
               </div>
               {mode === 'build' && <>
                 <div className="town-stats">
-                  <span>👥 <b>{stats.residents}</b> cư dân</span>
+                  <span>👥 <b>{stats.residents}</b> nông dân</span>
                   <span>🏠 <b>{stats.buildings}</b> công trình</span>
                   <span>🗺️ <b>{stats.total}</b> ô đã quy hoạch</span>
                   <span>✨ Thu hút <b>{stats.appeal}</b></span>
@@ -306,7 +306,7 @@ export default function Home() {
                   <b>⭐ Cấp {state.profile.level} · càng lên cấp càng mở khóa chức năng hay hơn</b>
                   <div className="row" style={{ marginTop: 8 }}>{LEVEL_UNLOCKS.map(u => <span key={u.level} className="res" style={{ opacity: state.profile.level >= u.level ? 1 : .45 }}>{state.profile.level >= u.level ? '✓' : '🔒'} Cấp {u.level}: {u.icon} {u.name}</span>)}</div>
                 </div>
-                <p className="note">Chọn một vùng/công trình rồi bấm lên ô đất đã mở khóa để xây ạ. Đường, cây xanh và hoa làm cư dân hạnh phúc hơn; nhà thêm cư dân; khu ruộng thu hoạch thêm 1 sản phẩm. Phá dỡ hoàn 30% vật liệu ạ.</p>
+                <p className="note">Chọn một vùng/công trình rồi bấm lên ô đất đã mở khóa để xây ạ. Đường, cây xanh và hoa làm nông dân hạnh phúc hơn; nhà thêm nông dân; khu ruộng thu hoạch thêm 1 sản phẩm. Phá dỡ hoàn 30% vật liệu ạ.</p>
                 <div className="seed-row build-row">
                   {Object.entries(STRUCTURES).map(([k, v]) => {
                     const locked = state.profile.level < v.level;
@@ -342,7 +342,7 @@ export default function Home() {
               <div className="card" style={{ margin: '10px 0', padding: 12 }}>
                 <div className="row spread"><b>👨‍🌾 NPC nông dân tự vận hành</b>
                   <button className={state.npc?.enabled ? 'on' : 'ghost'} onClick={() => act({ type: 'setNpc', enabled: !state.npc?.enabled, crop }, state.npc?.enabled ? 'Đã cho NPC nghỉ ạ.' : 'NPC bắt đầu tự trồng, chăm sóc, thu hoạch và bán nông sản ạ.')}>{state.npc?.enabled ? '✓ Đang làm việc' : 'Bật NPC'}</button></div>
-                <p className="note">Nhân vật NPC tự làm việc hoàn toàn: tự chọn cây luân canh sinh sôi theo khu ruộng Sếp quy hoạch, tự gieo, tưới, thu hoạch rồi bán, thu trứng/sữa/len rồi bán, kể cả khi Sếp vắng mặt. Mỗi cư dân chăm tối đa 12 ô, xây thêm nhà dân để tăng sức làm. Sếp chỉ quy hoạch đất và xây farm theo ý mình ạ.</p>
+                <p className="note">Nhân vật NPC tự làm việc hoàn toàn: tự chọn cây luân canh sinh sôi theo khu ruộng Sếp quy hoạch, tự gieo, tưới, thu hoạch rồi bán, thu trứng/sữa/len rồi bán, kể cả khi Sếp vắng mặt. Mỗi nông dân chăm tối đa 12 ô, xây thêm nhà dân để tăng sức làm. Sếp chỉ quy hoạch đất và xây farm theo ý mình ạ.</p>
                 <div className="row"><button className={state.npc?.crop === 'auto' ? 'on' : 'ghost'} onClick={() => act({ type: 'setNpc', enabled: true, crop: 'auto' }, 'NPC tự chọn cây luân canh ạ.')}>🤖 Tự chọn cây</button>{Object.entries(CROPS).map(([k, v]) => <button key={k} className={state.npc?.crop === k ? 'on' : 'ghost'} onClick={() => { setCrop(k); act({ type: 'setNpc', enabled: !!state.npc?.enabled, crop: k }, `NPC sẽ trồng ${v.name.toLowerCase()} ạ.`); }}>{v.icon} {v.name}</button>)}</div>
                 {state.npc?.log && <p className="note">🕐 {state.npc.log}</p>}
               </div>
