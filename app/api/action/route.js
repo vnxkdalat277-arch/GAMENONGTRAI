@@ -13,12 +13,13 @@ function nearestEmpty(state, anchorId, count, ignore=new Set()) {
     .slice(0,count).map(c=>c.id);
 }
 function placeGroup(state, structure, anchorId) {
-  const size = STRUCTURES[structure].size || 1;
-  const cells = nearestEmpty(state, anchorId, size);
-  if (cells.length < size) return null;
-  const gid = uid();
-  for (const id of cells) { delete state.plots[id]; state.structures[id]=structure; state.structureGroups[id]=gid; }
-  return cells;
+  // Pixel: một công trình gọn đúng 1 ô đã chọn, không xây lấn ra ngoài.
+  if (state.structures[anchorId] || state.animalCells?.[anchorId]) return null;
+  if (!state.farm.cells.slice(0, state.farm.unlocked).some(c => c.id === anchorId)) return null;
+  delete state.plots[anchorId];
+  state.structures[anchorId] = structure;
+  state.structureGroups[anchorId] = uid();
+  return [anchorId];
 }
 
 const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
