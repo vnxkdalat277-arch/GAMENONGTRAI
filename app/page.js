@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Farm2D from '../components/Farm2D';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, ACHIEVEMENTS, FARMER_ROLES, LONG_GOALS, STORY_CHAPTERS, UPGRADES, PETS, foodNeed, foodStock, farmStats, progress, gameClock } from '../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, LEVEL_UNLOCKS, ACHIEVEMENTS, FARMER_ROLES, LONG_GOALS, STORY_CHAPTERS, UPGRADES, PETS, foodNeed, foodStock, salaryNeed, farmStats, progress, gameClock } from '../lib/game';
 import SatelliteMap from '../components/SatelliteMap';
 
 
