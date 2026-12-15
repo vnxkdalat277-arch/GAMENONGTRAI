@@ -50,8 +50,9 @@ export async function POST(req) {
     if (state.profile.level < (a.level || 1)) return err(`${a.name} mở khóa ở cấp ${a.level} ạ Sếp.`);
     const homeCount = Object.values(state.structures).filter(v => v === a.home).length;
     const perHome = a.home === 'pond' ? 10 : 1;
-    const starterAllowance = body.animal === 'ga' ? 2 : 0;
-    if ((state.animals[body.animal] || 0) >= homeCount * perHome + starterAllowance) return err(`Cần xây thêm ${STRUCTURES[a.home]?.name || 'chuồng'} ạ, mỗi công trình chứa ${perHome} con ${a.name.toLowerCase()}.`);
+    state.boughtAnimals = state.boughtAnimals || {};
+    if (state.boughtAnimals[body.animal] === undefined) state.boughtAnimals[body.animal] = Math.max(0, (state.animals[body.animal] || 0) - (body.animal === 'ga' ? 2 : 0));
+    if (state.boughtAnimals[body.animal] >= homeCount * perHome) return err(`Cần xây thêm ${STRUCTURES[a.home]?.name || 'chuồng'} ạ, mỗi công trình chứa ${perHome} con ${a.name.toLowerCase()}.`);
     if ((state.animals[body.animal] || 0) >= a.max) return err(`Chuồng ${a.name.toLowerCase()} đã đầy ạ.`);
     if (state.profile.coins < a.cost) return err(`Cần ${a.cost} xu để mua ${a.name.toLowerCase()} ạ.`);
     const freeCell = state.farm?.cells.slice(0, state.farm.unlocked).find(c => !state.structures[c.id] && !state.plots[c.id] && !state.animalCells[c.id]);
@@ -59,6 +60,7 @@ export async function POST(req) {
     state.profile.coins -= a.cost;
     if (freeCell) state.animalCells[freeCell.id] = body.animal;
     state.animals[body.animal] = (state.animals[body.animal] || 0) + 1;
+    state.boughtAnimals[body.animal] = (state.boughtAnimals[body.animal] || 0) + 1;
     if (!state.animalReadyAt[body.animal]) state.animalReadyAt[body.animal] = now + a.cycleSec;
     gainXp(state, 4);
   } else if (type === 'collectAnimal') {
