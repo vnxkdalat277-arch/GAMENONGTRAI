@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, getUserById, loadState, saveState, nowSec, uid, addListing, buyListing, waterNeighbor } from '../../../lib/db';
-import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc, makeOrders, ACHIEVEMENTS, farmStats } from '../../../lib/game';
+import { CROPS, PRODUCTS, ITEMS, ANIMALS, STRUCTURES, defaultState, ensureState, progress, gainXp, runNpc, makeOrders, ACHIEVEMENTS, farmStats, UPGRADES } from '../../../lib/game';
 
 
 const cellXY = id => { const [x,y]=String(id).split('_').map(Number); return {x:x||0,y:y||0}; };
@@ -182,7 +182,12 @@ export async function POST(req) {
     const cur = state.structures[body.cellId];
     if (!cur) return err('Ô này chưa có công trình để phá dỡ ạ.');
     if (state.plots[body.cellId]) return err('Ô khu ruộng đang có cây ạ. Thu hoạch xong rồi phá dỡ nhé ạ.');
-    delete state.structures[body.cellId];
+    // Phá dỡ nguyên công trình: chạm một ô của nhà nhiều ô là gỡ cả nhóm ô,
+    // hoàn 30% một lần theo giá công trình, không để lại ô mồ côi.
+    const gid = state.structureGroups?.[body.cellId];
+    const own = gid ? Object.keys(state.structureGroups).filter(id => state.structureGroups[id] === gid) : [body.cellId];
+    if (own.some(id => state.plots[id])) return err('Công trình đang có cây ạ. Thu hoạch xong rồi phá dỡ nhé ạ.');
+    for (const id of own) { delete state.structures[id]; if (state.structureGroups) delete state.structureGroups[id]; }
     state.profile.coins += Math.floor((STRUCTURES[cur]?.cost || 0) * 0.3); // hoàn 30% vật liệu
     if (cur in state.buildings && !Object.values(state.structures).includes(cur)) state.buildings[cur] = false;
   } else if (type === 'unlock') {
@@ -253,8 +258,15 @@ export async function POST(req) {
     if (state.farmers[body.index]) state.farmers[body.index].role = body.role;
   } else if (type === 'setFarmStyle') {
     state.farmStyle = body.style === 'tang_toc' ? 'tang_toc' : 'ben_vung';
+  } else if (type === 'buyUpgrade') {
+    const u = UPGRADES[body.upgrade];
+    if (!u || state.upgrades[body.upgrade]) return err('Nâng cấp này chưa mua được ạ.');
+    if (state.profile.coins < u.cost) return err(`Cần ${u.cost} xu ạ.`);
+    state.profile.coins -= u.cost; state.upgrades[body.upgrade] = true; gainXp(state, 20);
+    if (body.upgrade === 'tuoi_tu_dong') state.soilHealth = Math.min(100, state.soilHealth + 10);
   } else return err('Thao tác chưa hợp lệ ạ.');
 
+  state.diaryPages = Math.max(state.diaryPages || 1, Math.min(12, 1 + Math.floor(state.stats.harvested / 25)));
   await saveState(userId, state);
   return NextResponse.json({ ok: true, state, serverNow: now });
 }
