@@ -48,6 +48,10 @@ export async function POST(req) {
     const a = ANIMALS[body.animal];
     if (!a) return err('Vật nuôi chưa hợp lệ ạ.');
     if (state.profile.level < (a.level || 1)) return err(`${a.name} mở khóa ở cấp ${a.level} ạ Sếp.`);
+    const homeCount = Object.values(state.structures).filter(v => v === a.home).length;
+    const housed = Object.entries(state.animals).filter(([k]) => ANIMALS[k]?.home === a.home).reduce((sum,[,v])=>sum+v,0);
+    const perHome = a.home === 'pond' ? 10 : 1;
+    if (housed >= homeCount * perHome) return err(`Cần xây thêm ${STRUCTURES[a.home]?.name || 'chuồng'} ạ, mỗi công trình chứa ${perHome} con.`);
     if ((state.animals[body.animal] || 0) >= a.max) return err(`Chuồng ${a.name.toLowerCase()} đã đầy ạ.`);
     if (state.profile.coins < a.cost) return err(`Cần ${a.cost} xu để mua ${a.name.toLowerCase()} ạ.`);
     const freeCell = state.farm?.cells.slice(0, state.farm.unlocked).find(c => !state.structures[c.id] && !state.plots[c.id] && !state.animalCells[c.id]);
@@ -61,6 +65,7 @@ export async function POST(req) {
     const a = ANIMALS[body.animal];
     const count = state.animals[body.animal] || 0;
     if (!a || !count) return err('Chưa có vật nuôi này ạ.');
+    if (now >= (state.fedUntil?.[body.animal] || 0)) return err(`${a.name} chưa được cho ăn nên chưa cho kết quả ạ.`);
     if (now < (state.animalReadyAt[body.animal] || 0)) return err(`${a.productName} chưa sẵn sàng ạ.`);
     state.inventory[a.product] = (state.inventory[a.product] || 0) + count;
     state.animalReadyAt[body.animal] = now + a.cycleSec;
@@ -280,6 +285,17 @@ export async function POST(req) {
     const pet = PETS[body.pet];
     if (!pet || state.profile.coins < pet.cost) return err('Chưa đủ xu mua thú cưng ạ.');
     state.profile.coins -= pet.cost; state.pet = body.pet; gainXp(state, 10);
+  } else if (type === 'craftFeed') {
+    if ((state.inventory.rau || 0) < 1 || (state.inventory.ngo || 0) < 1) return err('Chế thức ăn cần 1 rau xanh và 1 ngô ạ.');
+    state.inventory.rau--; state.inventory.ngo--;
+    state.inventory.thuc_an = (state.inventory.thuc_an || 0) + 3; gainXp(state, 3);
+  } else if (type === 'feedAnimal') {
+    const a = ANIMALS[body.animal]; const count = state.animals[body.animal] || 0;
+    if (!a || !count) return err('Chưa có vật nuôi này ạ.');
+    if ((state.inventory.thuc_an || 0) < count) return err(`Cần ${count} thức ăn cho đàn ${a.name.toLowerCase()} ạ.`);
+    state.inventory.thuc_an -= count;
+    state.fedUntil[body.animal] = now + 3600;
+    if (!state.animalReadyAt[body.animal] || state.animalReadyAt[body.animal] < now) state.animalReadyAt[body.animal] = now + a.cycleSec;
   } else return err('Thao tác chưa hợp lệ ạ.');
 
   state.diaryPages = Math.max(state.diaryPages || 1, Math.min(12, 1 + Math.floor(state.stats.harvested / 25)));
