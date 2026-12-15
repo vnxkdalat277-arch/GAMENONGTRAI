@@ -141,13 +141,27 @@ export async function POST(req) {
     const def = STRUCTURES[body.structure];
     if (!def || !state.farm) return err('Công trình chưa hợp lệ hoặc chưa có vườn ạ.');
     if (state.profile.level < def.level) return err(`${def.name} cần cấp ${def.level} ạ Sếp.`);
+    // Chỉ xây trong đúng phần ô người chơi đã chọn: ô đã chọn chia thành từng
+    // công trình theo kích thước, không xây tràn ra ngoài vùng chọn.
+    const size = def.size || 1;
+    const unlockedIds = new Set(state.farm.cells.slice(0, state.farm.unlocked).map(c => c.id));
+    let remaining = [...new Set(body.cellIds || [])].slice(0, 200)
+      .filter(id => unlockedIds.has(id) && !state.structures[id] && !state.animalCells?.[id]);
     let built = 0;
-    for (const anchor of [...new Set(body.cellIds || [])].slice(0, 100)) {
-      if (state.profile.coins < def.cost) break;
-      if (state.structures[anchor]) continue;
-      if (placeGroup(state, body.structure, anchor)) { state.profile.coins -= def.cost; built++; }
+    while (remaining.length >= size && state.profile.coins >= def.cost) {
+      const anchor = remaining[0];
+      const a = cellXY(anchor);
+      const group = [...remaining]
+        .sort((u, v) => { const U = cellXY(u), V = cellXY(v); return ((U.x-a.x)**2+(U.y-a.y)**2) - ((V.x-a.x)**2+(V.y-a.y)**2); })
+        .slice(0, size);
+      const gid = uid();
+      for (const id of group) { delete state.plots[id]; state.structures[id] = body.structure; state.structureGroups[id] = gid; }
+      remaining = remaining.filter(id => !group.includes(id));
+      state.profile.coins -= def.cost; built++;
     }
-    if (!built) return err(`Chưa đủ ô trống, mỗi ${def.name.toLowerCase()} cần ${def.size || 1} ô ạ.`);
+    if (!built) return err(state.profile.coins < def.cost
+      ? `Cần ${def.cost} xu để xây ${def.name.toLowerCase()} ạ.`
+      : `Chưa đủ ô trống trong phần đã chọn, mỗi ${def.name.toLowerCase()} cần ${size} ô ạ.`);
     if (body.structure in state.buildings) state.buildings[body.structure] = true;
     gainXp(state, def.xp * built);
   } else if (type === 'removeStructures') {

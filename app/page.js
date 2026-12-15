@@ -281,10 +281,27 @@ export default function Home() {
                 <div className="row">
                   <button className={bulkSelect ? 'on' : 'ghost'} onClick={() => { setBulkSelect(v => !v); setBulkCells([]); }}>{bulkSelect ? '✓ Đang chọn hàng loạt' : '☑️ Chọn nơi xây hàng loạt'}</button>
                   {bulkSelect && <><span className="note">Đã chọn {bulkCells.length} ô, chạm ô để chọn/bỏ chọn ạ.</span>
-                    <button disabled={!bulkCells.length} onClick={async () => { const ok = await act({ type: 'placeStructures', structure: buildTool === 'demolish' ? 'field' : buildTool, cellIds: bulkCells }, `Đã xây hàng loạt ${bulkCells.length} ô ạ.`); if (ok) setBulkCells([]); }}>🏗️ Xây {STRUCTURES[buildTool]?.name || 'công trình'} trên {bulkCells.length} ô đã chọn</button>
+                    <button disabled={!bulkCells.length || !STRUCTURES[buildTool]} onClick={async () => { const ok = await act({ type: 'placeStructures', structure: buildTool, cellIds: bulkCells }, `Đã xây hàng loạt ${bulkCells.length} ô ạ.`); if (ok) setBulkCells([]); }}>🏗️ Xây {STRUCTURES[buildTool]?.name || 'công trình'} trên {bulkCells.length} ô đã chọn</button>
                     <button className="warn" disabled={!bulkCells.length} onClick={async () => { const ok = await act({ type: 'removeStructures', cellIds: bulkCells }, 'Đã phá dỡ hàng loạt, hoàn 30% vật liệu ạ.'); if (ok) setBulkCells([]); }}>🧨 Phá dỡ hàng loạt</button>
                     <button className="ghost" onClick={() => setBulkCells([])}>Xóa chọn</button></>}
                 </div>
+                {bulkSelect && bulkCells.length > 0 && <div className="card" style={{ margin: '10px 0', padding: 12 }}>
+                  <b>🏗️ Đã chọn {bulkCells.length} ô (màu cam ✓) — Sếp chọn xây gì ạ?</b>
+                  <p className="note">Chạm một công trình bên dưới rồi bấm nút Xây ở trên. Công trình lớn chiếm nhiều ô: số ô đã chọn sẽ chia thành từng công trình, chỉ xây trong đúng phần ô Sếp đã chọn ạ.</p>
+                  <div className="seed-row build-row">
+                    {Object.entries(STRUCTURES).map(([k, v]) => {
+                      const locked = state.profile.level < v.level;
+                      const count = Math.floor(bulkCells.length / (v.size || 1));
+                      return (
+                        <button key={k} className={`seed build ${buildTool === k ? 'on' : ''} ${locked || !count ? 'dim' : ''}`}
+                          title={v.desc} onClick={() => setBuildTool(k)}>
+                          <span className="seed-icon">{v.icon}</span>{v.name}
+                          <small>{v.size || 1} ô/cái · xây được {count} cái · {count * v.cost} xu{locked ? ` · cần cấp ${v.level}` : ''}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>}
                 <div className="card" style={{ margin: '10px 0', padding: 12 }}>
                   <b>⭐ Cấp {state.profile.level} · càng lên cấp càng mở khóa chức năng hay hơn</b>
                   <div className="row" style={{ marginTop: 8 }}>{LEVEL_UNLOCKS.map(u => <span key={u.level} className="res" style={{ opacity: state.profile.level >= u.level ? 1 : .45 }}>{state.profile.level >= u.level ? '✓' : '🔒'} Cấp {u.level}: {u.icon} {u.name}</span>)}</div>
@@ -321,6 +338,7 @@ export default function Home() {
                 <button className={`seed ${tool === 'water' ? 'on' : ''}`} onClick={() => setTool('water')}><span className="seed-icon">💧</span>Tưới<small>+20% lớn</small></button>
                 <button className={`seed ${tool === 'fertilize' ? 'on' : ''}`} onClick={() => setTool('fertilize')}><span className="seed-icon">♻️</span>Bón phân<small>tốc độ x2</small></button>
               </div>}
+              {mode === 'farm' && <>
               <div className="card" style={{ margin: '10px 0', padding: 12 }}>
                 <div className="row spread"><b>👨‍🌾 NPC nông dân tự vận hành</b>
                   <button className={state.npc?.enabled ? 'on' : 'ghost'} onClick={() => act({ type: 'setNpc', enabled: !state.npc?.enabled, crop }, state.npc?.enabled ? 'Đã cho NPC nghỉ ạ.' : 'NPC bắt đầu tự trồng, chăm sóc, thu hoạch và bán nông sản ạ.')}>{state.npc?.enabled ? '✓ Đang làm việc' : 'Bật NPC'}</button></div>
@@ -343,8 +361,13 @@ export default function Home() {
                 })}
                 <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp? Cây đang trồng sẽ mất ạ.')) act({ type: 'clearFarm' }, 'Sếp khoanh vườn mới giúp em ạ.'); }}>🛰️ Khoanh vườn khác</button>
               </div>
-              {selectedCell && state.structures?.[selectedCell] && <p className="note">{STRUCTURES[state.structures[selectedCell]].icon} Ô đang chọn: {STRUCTURES[state.structures[selectedCell]].name} · {STRUCTURES[state.structures[selectedCell]].desc}</p>}
-              {selPlot && <p className="note">{CROPS[selPlot.crop].icon} Ô đang chọn: {CROPS[selPlot.crop].name} lớn {Math.round(progress(selPlot, now) * 100)}%
+              </>}
+              {mode === 'build' && <div className="row">
+                <button className="warn" onClick={() => act({ type: 'unlock' })}>Mở thêm 10 ô đất</button>
+                <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp? Cây đang trồng sẽ mất ạ.')) act({ type: 'clearFarm' }, 'Sếp khoanh vườn mới giúp em ạ.'); }}>🛰️ Khoanh vườn khác</button>
+              </div>}
+              {mode === 'build' && selectedCell && state.structures?.[selectedCell] && <p className="note">{STRUCTURES[state.structures[selectedCell]].icon} Ô đang chọn: {STRUCTURES[state.structures[selectedCell]].name} · {STRUCTURES[state.structures[selectedCell]].desc}</p>}
+              {mode === 'farm' && selPlot && <p className="note">{CROPS[selPlot.crop].icon} Ô đang chọn: {CROPS[selPlot.crop].name} lớn {Math.round(progress(selPlot, now) * 100)}%
                 {selPlot.watered ? ' · đã tưới' : ''}{selPlot.boostUntil > now ? ' · đang bón phân x2' : ''}</p>}
             </div>
           </>}
