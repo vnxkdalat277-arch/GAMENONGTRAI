@@ -368,7 +368,16 @@ export default function Farm2D({ farm, plots, structures, buildings, animals, no
         may_xay:    { w: 2.6, h: 2.8, roof: 1.1, wall: '#f2e3c9', wallD: '#d9c49c', roofC: '#7a8a99', roofD: '#5e6e7d', door: '#8a5a33', sign: '#ffd94d' },
         bep:        { w: 3.2, h: 1.9, roof: 1.3, wall: '#ffffff', wallD: '#e8e0cc', roofC: '#3aa79b', roofD: '#2b857b', door: '#8a5a33', sign: '#ffb03a' },
         xuong_rang: { w: 3.4, h: 2.1, roof: 1.3, wall: '#c98f5c', wallD: '#a87347', roofC: '#6e4525', roofD: '#54341c', door: '#54341c', sign: '#ffdf5e' },
-      }[kind] || {};
+        nha_dan: { w: 3.4, h: 2.0, roof: 1.3, wall: '#ffe9b8', wallD: '#f2d492', roofC: '#3aa79b', roofD: '#2b857b', door: '#8a5a33', sign: '#ffd94d' },
+        chung_cu: { w: 3.2, h: 3.2, roof: 0.7, wall: '#dbeafe', wallD: '#bfdbfe', roofC: '#64748b', roofD: '#475569', door: '#334155', sign: '#facc15' },
+        nha_kinh: { w: 3.6, h: 1.8, roof: 1.2, wall: '#bbf7d0', wallD: '#86efac', roofC: '#22c55e', roofD: '#16a34a', door: '#166534', sign: '#ffffff' },
+        cho: { w: 3.8, h: 2.0, roof: 1.1, wall: '#fef3c7', wallD: '#fde68a', roofC: '#f59e0b', roofD: '#d97706', door: '#92400e', sign: '#ef4444' },
+        truong: { w: 3.8, h: 2.2, roof: 1.2, wall: '#fff7ed', wallD: '#fed7aa', roofC: '#dc2626', roofD: '#b91c1c', door: '#7c2d12', sign: '#facc15' },
+        tram_y_te: { w: 3.4, h: 2.0, roof: 1.0, wall: '#ffffff', wallD: '#e2e8f0', roofC: '#38bdf8', roofD: '#0284c7', door: '#0369a1', sign: '#ef4444' },
+        cong_vien: { w: 3.0, h: 1.2, roof: 1.4, wall: '#dcfce7', wallD: '#bbf7d0', roofC: '#ec4899', roofD: '#db2777', door: '#166534', sign: '#facc15' },
+        chuong_heo: { w: 2.8, h: 1.5, roof: 1.0, wall: '#fce7f3', wallD: '#fbcfe8', roofC: '#db2777', roofD: '#be185d', door: '#831843', sign: '#ffffff' },
+        khu_chan_nuoi: { w: 3.2, h: 1.2, roof: 0.8, wall: '#fef9c3', wallD: '#fde68a', roofC: '#a16207', roofD: '#854d0e', door: '#713f12', sign: '#ffffff' },
+      }[kind] || { w: 3.2, h: 2.0, roof: 1.2, wall: '#fff3d6', wallD: '#f2ddae', roofC: '#e2604d', roofD: '#c24a38', door: '#8a5a33', sign: '#ffd94d' };
       const px = Math.max(2, Math.round(s / 7));
       const bw = conf.w * s, bh = conf.h * s, rh = conf.roof * s;
       const x0 = cx - bw / 2, yTop = baseY - bh;
