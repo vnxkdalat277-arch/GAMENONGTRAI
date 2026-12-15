@@ -61,6 +61,7 @@ export default function Home() {
   const [bulkCells, setBulkCells] = useState([]);
   const [moveFrom, setMoveFrom] = useState(null);
   const [selectedStructure, setSelectedStructure] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [visit, setVisit] = useState(null);
   const [search, setSearch] = useState('');
@@ -128,7 +129,7 @@ export default function Home() {
     setSelectedCell(cell.id);
     if (!state.farm || index >= state.farm.unlocked) { setMsg('Ô này chưa mở khóa ạ Sếp. Lên cấp 2 rồi mở thêm đất nhé ạ.'); return; }
     const structure = state.structures?.[cell.id];
-    if (structure) setSelectedStructure(structure);
+    if (structure) { setSelectedStructure(structure); setTimeout(() => document.getElementById('animal-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100); }
     if (mode === 'build' && buildTool === 'move') {
       if (!moveFrom) {
         if (!structure) { setMsg('Sếp chạm vào công trình muốn di chuyển trước ạ.'); return; }
@@ -153,7 +154,7 @@ export default function Home() {
     }
     const plot = state.plots[cell.id];
     if (structure && structure !== 'field' && !plot) {
-      setMsg(`Ô này là ${STRUCTURES[structure].icon} ${STRUCTURES[structure].name} ạ. Sếp sang chế độ Xây dựng để phá dỡ hoặc xây thêm nhé ạ.`);
+      setMsg(Object.values(ANIMALS).some(a => a.home === structure) ? `Ô này là ${STRUCTURES[structure].icon} ${STRUCTURES[structure].name} ạ. Bảng mua vật nuôi hiện ngay bên dưới ạ Sếp.` : `Ô này là ${STRUCTURES[structure].icon} ${STRUCTURES[structure].name} ạ. Sếp sang chế độ Xây dựng để phá dỡ hoặc xây thêm nhé ạ.`);
       return;
     }
     if (plot && progress(plot, now) >= 1) await act({ type: 'harvest', cellIds: [cell.id] }, `Thu hoạch ${CROPS[plot.crop].name} xong ạ.`);
@@ -369,6 +370,30 @@ export default function Home() {
                 <button className="ghost" onClick={() => { if (confirm('Khoanh lại vườn mới ạ Sếp? Cây đang trồng sẽ mất ạ.')) act({ type: 'clearFarm' }, 'Sếp khoanh vườn mới giúp em ạ.'); }}>🛰️ Khoanh vườn khác</button>
               </div>}
               {mode === 'build' && selectedCell && state.structures?.[selectedCell] && <p className="note">{STRUCTURES[state.structures[selectedCell]].icon} Ô đang chọn: {STRUCTURES[state.structures[selectedCell]].name} · {STRUCTURES[state.structures[selectedCell]].desc}</p>}
+              {selectedCell && state.structures?.[selectedCell] && Object.values(ANIMALS).some(a => a.home === state.structures[selectedCell]) && (() => {
+                const home = state.structures[selectedCell];
+                const homeCount = Object.values(state.structures).filter(v => v === home).length;
+                const perHome = home === 'pond' ? 10 : 1;
+                return <div id="animal-panel" className="card" style={{ margin: '10px 0', padding: 12, border: '3px solid #f59e0b' }}>
+                  <b>{STRUCTURES[home].icon} {STRUCTURES[home].name} · {homeCount} công trình, mỗi công trình chứa {perHome} con</b>
+                  <p className="note">Nhấn vào chuồng là mua, cho ăn và thu sản phẩm ngay tại đây ạ. Thức ăn đang có: {state.inventory.thuc_an || 0}. Vật nuôi chưa được cho ăn sẽ chưa cho kết quả ạ.</p>
+                  <div className="grid">{Object.entries(ANIMALS).filter(([, a]) => a.home === home).map(([k, a]) => {
+                    const count = state.animals?.[k] || 0;
+                    const readyAt = state.animalReadyAt?.[k] || 0;
+                    return <div key={k} className="stat">{a.icon} {a.name}<b>{count} con</b>
+                      <span className="note">{state.profile.level < (a.level || 1) ? `Mở khóa ở cấp ${a.level}` : `Cho ${a.productName.toLowerCase()} mỗi ${fmtTime(a.cycleSec)}${count ? (now >= readyAt ? ' · sẵn sàng thu' : ` · còn ${fmtTime(readyAt - now)}`) : ''}`}</span>
+                      <div className="row">
+                        <button onClick={() => act({ type: 'buyAnimal', animal: k }, `Đã mua thêm ${a.name.toLowerCase()} ạ.`)}>Mua · {a.cost} xu</button>
+                        <button className="ghost" disabled={!count} onClick={() => act({ type: 'feedAnimal', animal: k }, `Đã cho đàn ${a.name.toLowerCase()} ăn ạ.`)}>Cho ăn</button>
+                        <button className="ghost" disabled={!count || now < readyAt} onClick={() => act({ type: 'collectAnimal', animal: k }, `Thu ${a.productName.toLowerCase()} xong ạ.`)}>Thu {a.productName.toLowerCase()}</button>
+                      </div>
+                    </div>;
+                  })}</div>
+                  <div className="row" style={{ marginTop: 10 }}>
+                    <button className="ghost" onClick={() => act({ type: 'craftFeed' }, 'Đã chế 3 thức ăn vật nuôi ạ.')}>🌾 Chế 3 thức ăn (1 rau xanh + 1 ngô)</button>
+                  </div>
+                </div>;
+              })()}
               {mode === 'farm' && selPlot && <p className="note">{CROPS[selPlot.crop].icon} Ô đang chọn: {CROPS[selPlot.crop].name} lớn {Math.round(progress(selPlot, now) * 100)}%
                 {selPlot.watered ? ' · đã tưới' : ''}{selPlot.boostUntil > now ? ' · đang bón phân x2' : ''}</p>}
             </div>
